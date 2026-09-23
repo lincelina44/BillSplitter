@@ -6,16 +6,16 @@ export default function RootLayout() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
 
       <Stack.Screen
-        name="confirm-receipt"
+        name="tabs"
         options={{
-          title: "Confirm Receipt",
+          headerShown: false,
         }}
       />
 
       <Stack.Screen
-        name="eaters"
+        name="split-bill"
         options={{
-          title: "Eaters",
+          headerShown: false,
         }}
       />
     </Stack>

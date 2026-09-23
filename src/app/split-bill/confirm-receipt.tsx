@@ -65,7 +65,7 @@ export default function ConfirmReceiptScreen() {
 
           <Pressable
             style={styles.confirmButton}
-            onPress={() => router.push("/eaters")}
+            onPress={() => router.push("/split-bill/eaters")}
           >
             <Text style={styles.confirmButtonText}>Confirm</Text>
           </Pressable>
