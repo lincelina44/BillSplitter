@@ -1,4 +1,5 @@
 import { receipts } from "@/data/receipts";
+import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -9,8 +10,11 @@ export default function HomeScreen() {
       <Text style={styles.subtitle}>Split your bill with friends</Text>
 
       <View style={styles.buttonContainer}>
-        <Pressable style={styles.button}>
-          <Text style={styles.buttonText}>Scan new receipt</Text>
+        <Pressable
+          style={styles.button}
+          onPress={() => router.push("/confirm-receipt")}
+        >
+          <Text>Scan Receipt</Text>
         </Pressable>
         <Pressable style={styles.button}>
           <Text style={styles.buttonText}>Manually add receipt</Text>

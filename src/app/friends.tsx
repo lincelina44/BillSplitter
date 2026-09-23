@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function FriendsScreen() {
   const [selectedGroup, setSelectedGroup] = useState("1");
+  const group = groups.find((group) => group.id === selectedGroup);
   return (
     <SafeAreaView
       style={{
@@ -14,7 +15,7 @@ export default function FriendsScreen() {
         padding: 30,
       }}
     >
-      <Text style={styles.title}>groups</Text>
+      <Text style={styles.title}>Friends</Text>
       <View style={styles.buttonContainer}>
         <Pressable style={styles.button}>
           <Text style={styles.buttonText}>Import contact</Text>
@@ -46,11 +47,7 @@ export default function FriendsScreen() {
       </View>
 
       <View>
-        <Text>Group</Text>
-
-        {groups.map((groups) => (
-          <Text key={groups.friends}>{groups.friends}</Text>
-        ))}
+        <Text>{group?.friends}</Text>
       </View>
     </SafeAreaView>
   );
