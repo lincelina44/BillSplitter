@@ -12,11 +12,14 @@ export default function HomeScreen() {
       <View style={styles.buttonContainer}>
         <Pressable
           style={styles.button}
-          onPress={() => router.push("/split-bill/confirm-receipt")}
+          onPress={() => router.push("/split-bill/scan-receipts")}
         >
-          <Text>Scan Receipt</Text>
+          <Text style={styles.buttonText}>Scan Receipt</Text>
         </Pressable>
-        <Pressable style={styles.button}>
+        <Pressable
+          style={styles.button}
+          onPress={() => router.push("/split-bill/manual-receipt")}
+        >
           <Text style={styles.buttonText}>Manually add receipt</Text>
         </Pressable>
       </View>

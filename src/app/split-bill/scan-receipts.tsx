@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -16,53 +17,70 @@ export default function ScanReceiptScreen() {
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Take a picture of the receipt
   const takeReceiptPhoto = async () => {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
 
-    if (!permission.granted) {
-      Alert.alert(
-        "Camera Permission",
-        "Please allow camera access to scan your receipt.",
-      );
-      return;
-    }
+      if (!permission.granted) {
+        Alert.alert(
+          "Camera Permission",
+          "Please allow camera access to scan your receipt.",
+        );
+        return;
+      }
 
-    const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      quality: 1,
-    });
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        quality: 1,
+      });
 
-    if (!result.canceled) {
-      setImageUri(result.assets[0].uri);
+      if (!result.canceled && result.assets.length > 0) {
+        setImageUri(result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error("Camera error:", error);
+
+      Alert.alert("Camera Error", "Could not take a receipt photo.");
     }
   };
 
+  // Choose an existing receipt from the photo gallery
   const chooseReceiptPhoto = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: true,
-      quality: 1,
-    });
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        quality: 1,
+      });
 
-    if (!result.canceled) {
-      setImageUri(result.assets[0].uri);
+      if (!result.canceled && result.assets.length > 0) {
+        setImageUri(result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error("Gallery error:", error);
+
+      Alert.alert("Gallery Error", "Could not select a receipt photo.");
     }
   };
 
+  // Send the receipt to the OCR backend
   const processReceipt = async () => {
     if (!imageUri) {
       Alert.alert("No Receipt", "Please take a picture of your receipt first.");
       return;
     }
 
+    if (loading) return;
+
     setLoading(true);
 
     try {
-      // Send the image to your backend and Google Cloud Vision.
-      const receiptText = await scanReceipt(imageUri);
+      // Returns OCR text and bounding-box coordinates
+      const result = await scanReceipt(imageUri);
 
-      if (!receiptText.trim()) {
+      if (!result.text.trim()) {
         Alert.alert(
           "No Text Detected",
           "Try taking a clearer picture of your receipt.",
@@ -70,15 +88,23 @@ export default function ScanReceiptScreen() {
         return;
       }
 
-      // Pass the recognized text to the confirmation screen.
+      // Debug information
+      console.log("OCR raw text:", result.text);
+      console.log("OCR coordinate blocks:", result.blocks.length);
+
+      // Pass both raw text and coordinates
+      // to the confirmation screen
       router.push({
         pathname: "/split-bill/confirm-receipt",
         params: {
-          imageUri: imageUri,
-          receiptText: receiptText,
+          imageUri,
+          receiptText: result.text,
+          ocrBlocks: JSON.stringify(result.blocks),
         },
       });
     } catch (error) {
+      console.error("Receipt scanning failed:", error);
+
       Alert.alert(
         "Scanning Failed",
         error instanceof Error
@@ -91,19 +117,27 @@ export default function ScanReceiptScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
       <Text style={styles.title}>Scan Your Receipt</Text>
 
       <Text style={styles.subtitle}>
-        Take a clear picture of your restaurant receipt.
+        Take a clear photo of your restaurant receipt or select an existing
+        image.
       </Text>
 
+      {/* Receipt preview */}
       {imageUri ? (
-        <Image
-          source={{ uri: imageUri }}
-          style={styles.receiptImage}
-          resizeMode="contain"
-        />
+        <View style={styles.imageContainer}>
+          <Image
+            source={{ uri: imageUri }}
+            style={styles.receiptImage}
+            resizeMode="contain"
+          />
+        </View>
       ) : (
         <View style={styles.placeholder}>
           <Text style={styles.placeholderText}>
@@ -112,22 +146,25 @@ export default function ScanReceiptScreen() {
         </View>
       )}
 
+      {/* Camera button */}
       <TouchableOpacity
-        style={styles.primaryButton}
+        style={[styles.primaryButton, loading && styles.disabledButton]}
         onPress={takeReceiptPhoto}
         disabled={loading}
       >
         <Text style={styles.buttonText}>Take Receipt Photo</Text>
       </TouchableOpacity>
 
+      {/* Gallery button */}
       <TouchableOpacity
-        style={styles.secondaryButton}
+        style={[styles.secondaryButton, loading && styles.disabledButton]}
         onPress={chooseReceiptPhoto}
         disabled={loading}
       >
         <Text style={styles.secondaryButtonText}>Choose From Gallery</Text>
       </TouchableOpacity>
 
+      {/* Scan button */}
       {imageUri && (
         <TouchableOpacity
           style={[styles.primaryButton, loading && styles.disabledButton]}
@@ -137,6 +174,7 @@ export default function ScanReceiptScreen() {
           {loading ? (
             <View style={styles.loadingRow}>
               <ActivityIndicator color="#FFFFFF" />
+
               <Text style={styles.buttonText}>Reading Receipt...</Text>
             </View>
           ) : (
@@ -145,19 +183,23 @@ export default function ScanReceiptScreen() {
         </TouchableOpacity>
       )}
 
+      {/* Back button */}
       <TouchableOpacity onPress={() => router.back()} disabled={loading}>
         <Text style={styles.backButton}>Go Back</Text>
       </TouchableOpacity>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 24,
     backgroundColor: "#FFFFFF",
+  },
+  content: {
+    flexGrow: 1,
     justifyContent: "center",
+    padding: 24,
   },
   title: {
     fontSize: 28,
@@ -169,6 +211,18 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "#666666",
     marginBottom: 24,
+    lineHeight: 24,
+  },
+  imageContainer: {
+    height: 260,
+    backgroundColor: "#F1F5F9",
+    borderRadius: 12,
+    marginBottom: 20,
+    overflow: "hidden",
+  },
+  receiptImage: {
+    width: "100%",
+    height: "100%",
   },
   placeholder: {
     height: 240,
@@ -182,11 +236,7 @@ const styles = StyleSheet.create({
   placeholderText: {
     color: "#64748B",
     textAlign: "center",
-  },
-  receiptImage: {
-    width: "100%",
-    height: 240,
-    marginBottom: 20,
+    fontSize: 16,
   },
   primaryButton: {
     backgroundColor: "#2563EB",
@@ -201,6 +251,7 @@ const styles = StyleSheet.create({
   loadingRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 10,
   },
   buttonText: {
@@ -217,6 +268,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   secondaryButtonText: {
+    borderWidth: 0,
     color: "#2563EB",
     fontSize: 16,
     fontWeight: "600",
@@ -225,5 +277,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 12,
     color: "#64748B",
+    fontSize: 16,
   },
 });

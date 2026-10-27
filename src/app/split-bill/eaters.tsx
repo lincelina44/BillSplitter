@@ -1,39 +1,15 @@
+import { friends } from "@/data/friends-list";
+import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-const friends = [
-  {
-    id: "1",
-    name: "Me",
-    initial: "M",
-  },
-  {
-    id: "2",
-    name: "Anna",
-    initial: "A",
-  },
-  {
-    id: "3",
-    name: "Bob",
-    initial: "B",
-  },
-  {
-    id: "4",
-    name: "Carl",
-    initial: "C",
-  },
-  {
-    id: "5",
-    name: "Joe",
-    initial: "J",
-  },
-  {
-    id: "6",
-    name: "Dude",
-    initial: "D",
-  },
-];
 
 export default function EatersScreen() {
   const [selectedEaters, setSelectedEaters] = useState<string[]>([]);
@@ -89,13 +65,16 @@ export default function EatersScreen() {
         <Text style={styles.splitTitle}>Split:</Text>
 
         <View style={styles.splitButtons}>
-          <Pressable style={styles.splitButton}>
-            <Text style={styles.splitButtonText}>Equal</Text>
-          </Pressable>
+          <TouchableOpacity style={styles.equalButton}>
+            <Text style={styles.equalText}>Equal</Text>
+          </TouchableOpacity>
 
-          <Pressable style={styles.byItemButton}>
+          <TouchableOpacity
+            style={styles.byItemButton}
+            onPress={() => router.push("/split-bill/assign-friends")}
+          >
             <Text style={styles.byItemText}>By Item</Text>
-          </Pressable>
+          </TouchableOpacity>
         </View>
 
         <Text style={styles.selectedText}>
@@ -205,7 +184,18 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "bold",
   },
-
+  equalButton: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 15,
+    alignItems: "center",
+  },
+  equalText: {
+    color: "black",
+    fontSize: 17,
+    fontWeight: "bold",
+  },
   selectedText: {
     textAlign: "center",
     marginTop: 25,
