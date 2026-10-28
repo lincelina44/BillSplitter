@@ -3,7 +3,6 @@ import { fetch } from "expo/fetch";
 
 const API_URL = "https://country-capricorn-cinch.ngrok-free.dev";
 
-// Individual recognized text with its image coordinates
 export type OCRBlock = {
   text: string;
   x: number;
@@ -12,13 +11,12 @@ export type OCRBlock = {
   height: number;
 };
 
-// Complete OCR response
 export type OCRResult = {
   text: string;
   blocks: OCRBlock[];
 };
 
-// Check that a block contains valid coordinate data
+// Check that an OCR block is valid
 function isValidOCRBlock(value: unknown): value is OCRBlock {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -28,40 +26,31 @@ function isValidOCRBlock(value: unknown): value is OCRBlock {
 
   return (
     typeof block.text === "string" &&
-    typeof block.x === "number" &&
-    Number.isFinite(block.x) &&
-    typeof block.y === "number" &&
-    Number.isFinite(block.y) &&
-    typeof block.width === "number" &&
-    Number.isFinite(block.width) &&
-    typeof block.height === "number" &&
-    Number.isFinite(block.height)
+    ["x", "y", "width", "height"].every(
+      (key) => typeof block[key] === "number" && Number.isFinite(block[key]),
+    )
   );
 }
 
+// Send receipt image to OCR backend
 export async function scanReceipt(imageUri: string): Promise<OCRResult> {
-  // Convert selected image into an uploadable file
   const file = new File(imageUri);
 
   const formData = new FormData();
   formData.append("receipt", file);
 
-  // Send receipt image to your existing backend
   const response = await fetch(`${API_URL}/api/ocr`, {
     method: "POST",
     body: formData,
   });
 
-  // Handle backend errors
   if (!response.ok) {
     const details = await response.text();
+    console.error("OCR error:", response.status, details);
 
-    console.error("OCR server response:", response.status, details);
-
-    throw new Error(`OCR request failed: (${response.status}).`);
+    throw new Error(`OCR request failed (${response.status}).`);
   }
 
-  // Read response from backend
   const result: unknown = await response.json();
 
   if (
@@ -78,7 +67,6 @@ export async function scanReceipt(imageUri: string): Promise<OCRResult> {
     blocks?: unknown;
   };
 
-  // Validate detected OCR blocks
   const blocks = Array.isArray(data.blocks)
     ? data.blocks.filter(isValidOCRBlock)
     : [];

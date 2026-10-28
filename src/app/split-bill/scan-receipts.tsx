@@ -65,35 +65,13 @@ export default function ScanReceiptScreen() {
     }
   };
 
-  // Send the receipt to the OCR backend
-  const processReceipt = async () => {
-    if (!imageUri) {
-      Alert.alert("No Receipt", "Please take a picture of your receipt first.");
-      return;
-    }
-
-    if (loading) return;
-
-    setLoading(true);
+  // Inside your screen's processing function:
+  async function processReceipt() {
+    if (!imageUri) return;
 
     try {
-      // Returns OCR text and bounding-box coordinates
       const result = await scanReceipt(imageUri);
 
-      if (!result.text.trim()) {
-        Alert.alert(
-          "No Text Detected",
-          "Try taking a clearer picture of your receipt.",
-        );
-        return;
-      }
-
-      // Debug information
-      console.log("OCR raw text:", result.text);
-      console.log("OCR coordinate blocks:", result.blocks.length);
-
-      // Pass both raw text and coordinates
-      // to the confirmation screen
       router.push({
         pathname: "/split-bill/confirm-receipt",
         params: {
@@ -103,18 +81,9 @@ export default function ScanReceiptScreen() {
         },
       });
     } catch (error) {
-      console.error("Receipt scanning failed:", error);
-
-      Alert.alert(
-        "Scanning Failed",
-        error instanceof Error
-          ? error.message
-          : "Could not process your receipt. Please try again.",
-      );
-    } finally {
-      setLoading(false);
+      console.error("Error processing receipt:", error);
     }
-  };
+  }
 
   return (
     <ScrollView
