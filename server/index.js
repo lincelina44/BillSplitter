@@ -2,6 +2,7 @@ const express = require("express");
 const multer = require("multer");
 const cors = require("cors");
 const vision = require("@google-cloud/vision");
+const pool = require("./db");
 
 const app = express();
 
@@ -33,6 +34,22 @@ app.post("/api/ocr", upload.single("receipt"), async (req, res) => {
 
     res.status(500).json({
       error: "Receipt scanning failed.",
+    });
+  }
+});
+
+app.get("/api/test-db", async (req, res) => {
+  try {
+    const result = await pool.query("SELECT NOW()");
+
+    res.json({
+      message: "Database connected!",
+      time: result.rows[0].now,
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      error: "Database connection failed",
     });
   }
 });

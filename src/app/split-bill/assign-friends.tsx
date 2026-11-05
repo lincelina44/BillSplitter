@@ -1,6 +1,10 @@
-import { router } from "expo-router";
+import { COLORS, FONTS, RADIUS, SPACING } from "@/constants/theme";
+import { friends as friendList } from "@/data/friends-list";
+import { Receipt } from "@/types/receipts";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -18,38 +22,58 @@ type Item = {
   id: string;
   name: string;
   price: number;
+  quantity: number;
   friendIds: string[];
 };
 
-const friends: Friend[] = [
-  { id: "0", name: "Me", initial: "M" },
-  { id: "1", name: "Anna", initial: "A" },
-  { id: "2", name: "Bob", initial: "B" },
-];
-
 export default function AssignFriendsScreen() {
+  const { receiptData, selectedEaters } = useLocalSearchParams<{
+    receiptData: string;
+    selectedEaters: string;
+  }>();
+
+  // Read the receipt passed from Eaters.
+  let receipt: Receipt | null = null;
+  let selectedFriendIds: string[] = [];
+
+  try {
+    const rawReceipt = Array.isArray(receiptData)
+      ? receiptData[0]
+      : receiptData;
+
+    const rawFriends = Array.isArray(selectedEaters)
+      ? selectedEaters[0]
+      : selectedEaters;
+
+    if (rawReceipt) {
+      receipt = JSON.parse(rawReceipt) as Receipt;
+    }
+
+    if (rawFriends) {
+      selectedFriendIds = JSON.parse(rawFriends) as string[];
+    }
+  } catch (error) {
+    console.error("Could not load receipt or friends:", error);
+  }
+
+  // Only show friends selected on the previous screen.
+  const availableFriends: Friend[] = friendList.filter((friend) =>
+    selectedFriendIds.includes(friend.id),
+  );
+
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
 
-  const [items, setItems] = useState<Item[]>([
-    {
-      id: "1",
-      name: "California Rolls",
-      price: 6.99,
-      friendIds: [],
-    },
-    {
-      id: "2",
-      name: "Chicken Wings",
-      price: 8.99,
-      friendIds: [],
-    },
-    {
-      id: "3",
-      name: "Edamame",
-      price: 2.5,
-      friendIds: [],
-    },
-  ]);
+  // Create editable assignment data from the actual receipt.
+  const [items, setItems] = useState<Item[]>(
+    () =>
+      receipt?.items.map((item) => ({
+        id: item.id,
+        name: item.name,
+        price: item.price,
+        quantity: item.quantity,
+        friendIds: [],
+      })) ?? [],
+  );
 
   function toggleFriend(friendId: string) {
     if (!selectedItemId) return;
@@ -71,13 +95,54 @@ export default function AssignFriendsScreen() {
   }
 
   function handleCalculate() {
+    if (!receipt) {
+      Alert.alert("Missing receipt", "Please go back and add your receipt.");
+      return;
+    }
+
+    if (availableFriends.length === 0) {
+      Alert.alert("No friends selected", "Go back and select your friends.");
+      return;
+    }
+
+    const unassignedItems = items.filter((item) => item.friendIds.length === 0);
+
+    if (unassignedItems.length > 0) {
+      Alert.alert(
+        "Unassigned items",
+        "Please assign at least one friend to every receipt item.",
+      );
+      return;
+    }
+
     router.push({
       pathname: "/split-bill/money-owed",
       params: {
+        receiptData: JSON.stringify(receipt),
         items: JSON.stringify(items),
-        friends: JSON.stringify(friends),
+        friends: JSON.stringify(availableFriends),
+        selectedEaters: JSON.stringify(selectedFriendIds),
+        splitType: "item",
       },
     });
+  }
+
+  if (!receipt) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>Receipt Not Found</Text>
+        <Text style={styles.instructions}>
+          Please go back and try adding your receipt again.
+        </Text>
+
+        <TouchableOpacity
+          style={styles.calculateButton}
+          onPress={() => router.back()}
+        >
+          <Text style={styles.calculateText}>Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
   }
 
   return (
@@ -94,10 +159,23 @@ export default function AssignFriendsScreen() {
       </View>
 
       <Text style={styles.title}>Assign Friends</Text>
-      <Text style={styles.instructions}>Click an item to add friend</Text>
+      <Text style={styles.instructions}>
+        Select an item, then choose who shared it.
+      </Text>
+
+      {/* Restaurant and receipt total */}
+      <View style={styles.receiptHeader}>
+        <Text style={styles.restaurant}>{receipt.restaurant}</Text>
+        <Text style={styles.receiptTotal}>
+          Total: ${receipt.total.toFixed(2)}
+        </Text>
+      </View>
 
       {/* ITEMS */}
-      <View style={styles.itemsContainer}>
+      <ScrollView
+        style={styles.itemsContainer}
+        showsVerticalScrollIndicator={false}
+      >
         {items.map((item) => {
           const selected = selectedItemId === item.id;
 
@@ -107,38 +185,42 @@ export default function AssignFriendsScreen() {
               style={[styles.itemRow, selected && styles.selectedItem]}
               onPress={() => setSelectedItemId(item.id)}
             >
-              <View>
+              <View style={styles.itemDetails}>
                 <Text style={styles.itemName}>{item.name}</Text>
-                <Text style={styles.price}>${item.price.toFixed(2)}</Text>
+
+                <Text style={styles.price}>
+                  ${item.price.toFixed(2)} × {item.quantity} = $
+                  {(item.price * item.quantity).toFixed(2)}
+                </Text>
               </View>
 
               <View style={styles.dots}>
                 {item.friendIds.map((friendId) => {
-                  const friend = friends.find(
+                  const friend = availableFriends.find(
                     (person) => person.id === friendId,
                   );
 
-                  return (
+                  return friend ? (
                     <View key={friendId} style={styles.smallCircle}>
-                      <Text style={styles.smallInitial}>{friend?.initial}</Text>
+                      <Text style={styles.smallInitial}>{friend.initial}</Text>
                     </View>
-                  );
+                  ) : null;
                 })}
               </View>
             </TouchableOpacity>
           );
         })}
-      </View>
+      </ScrollView>
 
       {/* FRIEND SELECTION */}
       <View style={styles.friendSection}>
-        <Text style={styles.sectionTitle}>Select friend</Text>
+        <Text style={styles.sectionTitle}>Select Friends</Text>
 
         {!selectedItemId ? (
-          <Text style={styles.hint}>Select an item first</Text>
+          <Text style={styles.hint}>Select an item first.</Text>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {friends.map((friend) => {
+            {availableFriends.map((friend) => {
               const item = items.find(
                 (currentItem) => currentItem.id === selectedItemId,
               );
@@ -157,7 +239,14 @@ export default function AssignFriendsScreen() {
                       isSelected && styles.friendSelected,
                     ]}
                   >
-                    <Text style={styles.friendInitial}>{friend.initial}</Text>
+                    <Text
+                      style={[
+                        styles.friendInitial,
+                        isSelected && styles.friendInitialSelected,
+                      ]}
+                    >
+                      {friend.initial}
+                    </Text>
                   </View>
 
                   <Text style={styles.friendName}>{friend.name}</Text>
@@ -181,9 +270,9 @@ export default function AssignFriendsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
-    paddingHorizontal: 24,
-    paddingTop: 55,
+    backgroundColor: COLORS.background,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.xl,
   },
 
   topRow: {
@@ -194,134 +283,170 @@ const styles = StyleSheet.create({
 
   back: {
     fontSize: 42,
+    color: COLORS.primaryDark,
     fontWeight: "300",
   },
 
   close: {
     fontSize: 34,
+    color: COLORS.primaryDark,
   },
 
   title: {
-    fontSize: 34,
-    fontWeight: "700",
-    marginTop: 15,
+    fontSize: FONTS.title,
+    fontWeight: "bold",
+    color: COLORS.primaryDark,
+    marginTop: SPACING.sm,
   },
 
   instructions: {
-    fontSize: 16,
-    color: "#666",
-    marginTop: 8,
-    marginBottom: 25,
+    fontSize: FONTS.body,
+    color: COLORS.textSecondary,
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.md,
+  },
+
+  receiptHeader: {
+    backgroundColor: COLORS.surface,
+    padding: SPACING.md,
+    borderRadius: RADIUS.md,
+    marginBottom: SPACING.md,
+  },
+
+  restaurant: {
+    fontSize: FONTS.subtitle,
+    fontWeight: "bold",
+    color: COLORS.primaryDark,
+  },
+
+  receiptTotal: {
+    fontSize: FONTS.body,
+    color: COLORS.primary,
+    fontWeight: "bold",
+    marginTop: SPACING.xs,
   },
 
   itemsContainer: {
+    flexGrow: 0,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: "#ddd",
+    borderColor: COLORS.border,
   },
 
   itemRow: {
     minHeight: 75,
-    paddingVertical: 14,
-    paddingHorizontal: 10,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.sm,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     borderBottomWidth: 1,
-    borderBottomColor: "#eee",
+    borderBottomColor: COLORS.border,
   },
 
   selectedItem: {
-    backgroundColor: "#f2f2f2",
+    backgroundColor: COLORS.surface,
+  },
+
+  itemDetails: {
+    flex: 1,
   },
 
   itemName: {
-    fontSize: 18,
+    fontSize: FONTS.body,
     fontWeight: "600",
+    color: COLORS.text,
   },
 
   price: {
-    marginTop: 5,
-    color: "#666",
+    marginTop: SPACING.xs,
+    color: COLORS.textSecondary,
+    fontSize: FONTS.caption,
   },
 
   dots: {
     flexDirection: "row",
-    gap: 5,
+    gap: SPACING.xs,
   },
 
   smallCircle: {
     width: 26,
     height: 26,
-    borderRadius: 13,
-    backgroundColor: "#222",
+    borderRadius: RADIUS.round,
+    backgroundColor: COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
   },
 
   smallInitial: {
-    color: "#fff",
+    color: COLORS.white,
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: "bold",
   },
 
   friendSection: {
-    marginTop: 25,
+    marginTop: SPACING.lg,
   },
 
   sectionTitle: {
-    fontSize: 22,
-    fontWeight: "700",
-    marginBottom: 15,
+    fontSize: FONTS.heading,
+    fontWeight: "bold",
+    color: COLORS.primaryDark,
+    marginBottom: SPACING.md,
   },
 
   hint: {
-    color: "#777",
-    fontSize: 15,
+    color: COLORS.textSecondary,
+    fontSize: FONTS.body,
   },
 
   friend: {
     alignItems: "center",
-    marginRight: 22,
+    marginRight: SPACING.lg,
   },
 
   friendCircle: {
     width: 55,
     height: 55,
-    borderRadius: 28,
+    borderRadius: RADIUS.round,
     borderWidth: 2,
-    borderColor: "#222",
+    borderColor: COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
   },
 
   friendSelected: {
-    backgroundColor: "#222",
+    backgroundColor: COLORS.primary,
   },
 
   friendInitial: {
     fontSize: 20,
     fontWeight: "600",
-    color: "#888",
+    color: COLORS.primary,
+  },
+
+  friendInitialSelected: {
+    color: COLORS.white,
   },
 
   friendName: {
-    marginTop: 6,
-    fontSize: 14,
+    marginTop: SPACING.xs,
+    fontSize: FONTS.caption,
+    color: COLORS.text,
   },
 
   calculateButton: {
-    backgroundColor: "#111",
-    borderRadius: 10,
-    paddingVertical: 16,
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACING.md,
     alignItems: "center",
     marginTop: "auto",
-    marginBottom: 35,
+    marginBottom: SPACING.lg,
   },
 
   calculateText: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "700",
+    color: COLORS.white,
+    fontSize: FONTS.subtitle,
+    fontWeight: "bold",
   },
 });

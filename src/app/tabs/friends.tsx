@@ -3,8 +3,8 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import AppButton from "@/components/appButton";
-import AppText from "@/components/appText";
+import AppButton from "@/components/AppButton";
+import AppText from "@/components/AppText";
 import { COLORS, RADIUS, SPACING } from "@/constants/theme";
 
 export default function FriendsScreen() {

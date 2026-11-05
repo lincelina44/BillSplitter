@@ -1,7 +1,9 @@
 import { friends } from "@/data/friends-list";
-import { router } from "expo-router";
+import { Receipt } from "@/types/receipts";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,14 +14,83 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function EatersScreen() {
+  const { receiptData } = useLocalSearchParams<{
+    receiptData: string;
+  }>();
+
+  // Convert the receipt data passed from manual-receipt.tsx
+  let receipt: Receipt | null = null;
+
+  try {
+    const rawData = Array.isArray(receiptData) ? receiptData[0] : receiptData;
+
+    if (rawData) {
+      receipt = JSON.parse(rawData) as Receipt;
+    }
+  } catch (error) {
+    console.error("Could not read receipt data:", error);
+  }
+
   const [selectedEaters, setSelectedEaters] = useState<string[]>([]);
 
   function toggleEater(id: string) {
-    if (selectedEaters.includes(id)) {
-      setSelectedEaters(selectedEaters.filter((eaterId) => eaterId !== id));
-    } else {
-      setSelectedEaters([...selectedEaters, id]);
+    setSelectedEaters((current) =>
+      current.includes(id)
+        ? current.filter((eaterId) => eaterId !== id)
+        : [...current, id],
+    );
+  }
+
+  function continueToSplit(splitType: "equal" | "item") {
+    if (!receipt) {
+      Alert.alert("Missing receipt", "Please go back and add your receipt.");
+      return;
     }
+
+    if (selectedEaters.length === 0) {
+      Alert.alert(
+        "No friends selected",
+        "Please select at least one person who ate.",
+      );
+      return;
+    }
+
+    const params = {
+      receiptData: JSON.stringify(receipt),
+      selectedEaters: JSON.stringify(selectedEaters),
+      splitType,
+    };
+
+    if (splitType === "equal") {
+      router.push({
+        pathname: "/split-bill/money-owed",
+        params,
+      });
+    } else {
+      router.push({
+        pathname: "/split-bill/assign-friends",
+        params,
+      });
+    }
+  }
+
+  if (!receipt) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.content}>
+          <Text style={styles.title}>Receipt Not Found</Text>
+          <Text style={styles.instructions}>
+            We couldn't load your receipt. Please go back and try again.
+          </Text>
+          <TouchableOpacity
+            style={styles.byItemButton}
+            onPress={() => router.back()}
+          >
+            <Text style={styles.byItemText}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
   }
 
   return (
@@ -27,8 +98,30 @@ export default function EatersScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>Eaters</Text>
 
+        {/* Receipt information */}
         <View style={styles.line} />
 
+        <Text style={styles.restaurant}>{receipt.restaurant}</Text>
+
+        {receipt.items.map((item) => (
+          <View key={item.id} style={styles.receiptItem}>
+            <Text style={styles.itemName}>
+              {item.name} × {item.quantity}
+            </Text>
+            <Text style={styles.itemPrice}>
+              ${(item.price * item.quantity).toFixed(2)}
+            </Text>
+          </View>
+        ))}
+
+        <View style={styles.receiptTotal}>
+          <Text style={styles.totalLabel}>Receipt Total</Text>
+          <Text style={styles.totalAmount}>${receipt.total.toFixed(2)}</Text>
+        </View>
+
+        <View style={styles.line} />
+
+        {/* Select eaters */}
         <Text style={styles.instructions}>Select friend(s) who ate:</Text>
 
         <View style={styles.peopleContainer}>
@@ -62,16 +155,20 @@ export default function EatersScreen() {
 
         <View style={styles.line} />
 
+        {/* Split options */}
         <Text style={styles.splitTitle}>Split:</Text>
 
         <View style={styles.splitButtons}>
-          <TouchableOpacity style={styles.equalButton}>
+          <TouchableOpacity
+            style={styles.equalButton}
+            onPress={() => continueToSplit("equal")}
+          >
             <Text style={styles.equalText}>Equal</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.byItemButton}
-            onPress={() => router.push("/split-bill/assign-friends")}
+            onPress={() => continueToSplit("item")}
           >
             <Text style={styles.byItemText}>By Item</Text>
           </TouchableOpacity>
@@ -104,6 +201,46 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: "#ddd",
     marginVertical: 20,
+  },
+
+  restaurant: {
+    fontSize: 20,
+    fontWeight: "bold",
+    marginBottom: 15,
+  },
+
+  receiptItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+
+  itemName: {
+    fontSize: 15,
+    color: "#555",
+    flex: 1,
+  },
+
+  itemPrice: {
+    fontSize: 15,
+    color: "#333",
+  },
+
+  receiptTotal: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 10,
+  },
+
+  totalLabel: {
+    fontSize: 18,
+    fontWeight: "bold",
+  },
+
+  totalAmount: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#087AF5",
   },
 
   instructions: {
@@ -158,19 +295,6 @@ const styles = StyleSheet.create({
     gap: 15,
   },
 
-  splitButton: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 15,
-    alignItems: "center",
-  },
-
-  splitButtonText: {
-    fontSize: 17,
-    fontWeight: "bold",
-  },
-
   byItemButton: {
     flex: 1,
     borderRadius: 10,
@@ -184,6 +308,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "bold",
   },
+
   equalButton: {
     flex: 1,
     borderWidth: 1,
@@ -191,11 +316,13 @@ const styles = StyleSheet.create({
     padding: 15,
     alignItems: "center",
   },
+
   equalText: {
     color: "black",
     fontSize: 17,
     fontWeight: "bold",
   },
+
   selectedText: {
     textAlign: "center",
     marginTop: 25,
