@@ -1,54 +1,88 @@
 import { groups } from "@/data/groups";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+import AppButton from "@/components/AppButton";
+import AppText from "@/components/AppText";
+import { COLORS, RADIUS, SPACING } from "@/constants/theme";
 
 export default function FriendsScreen() {
   const [selectedGroup, setSelectedGroup] = useState("1");
+
   const group = groups.find((group) => group.id === selectedGroup);
+
   return (
-    <SafeAreaView
-      style={{
-        flex: 1,
-        justifyContent: "flex-start",
-        backgroundColor: "white",
-        padding: 30,
-      }}
-    >
-      <Text style={styles.title}>Friends</Text>
-      <View style={styles.buttonContainer}>
-        <Pressable style={styles.button}>
-          <Text style={styles.buttonText}>Import contact</Text>
-        </Pressable>
-        <Pressable style={styles.button}>
-          <Text style={styles.buttonText}>Add friend</Text>
-        </Pressable>
-      </View>
-      <View>
-        <Text style={styles.title}>Group</Text>
-      </View>
-      <View style={styles.tabBar}>
-        {groups.map((groups) => (
+    <SafeAreaView style={styles.container}>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {/* Page heading */}
+        <AppText variant="title">Friends</AppText>
+
+        {/* Friend actions */}
+        <View style={styles.buttonContainer}>
+          <AppButton
+            title="Import Contacts"
+            onPress={() => console.log("Import contacts")}
+            variant="outline"
+          />
+
+          <AppButton
+            title="+  Add Friend"
+            onPress={() => console.log("Add friend")}
+            variant="primary"
+          />
+        </View>
+
+        {/* Groups heading */}
+        <AppText variant="heading">Groups</AppText>
+
+        {/* Group tabs */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tabBar}
+        >
+          {groups.map((item) => (
+            <Pressable
+              key={item.id}
+              onPress={() => setSelectedGroup(item.id)}
+              style={[
+                styles.tab,
+                selectedGroup === item.id && styles.activeTab,
+              ]}
+            >
+              <AppText
+                variant="body"
+                style={[
+                  styles.tabText,
+                  selectedGroup === item.id && styles.activeTabText,
+                ]}
+              >
+                {item.name}
+              </AppText>
+            </Pressable>
+          ))}
+
+          {/* Add group button */}
           <Pressable
-            key={groups.id}
-            onPress={() => setSelectedGroup(groups.id)}
-            style={[
-              styles.tab,
-              selectedGroup === groups.id && styles.activeTab,
-            ]}
+            style={styles.plusButton}
+            onPress={() => console.log("Add group")}
           >
-            <Text>{groups.name}</Text>
+            <AppText style={styles.plus}>+</AppText>
           </Pressable>
-        ))}
+        </ScrollView>
 
-        <Pressable style={styles.plusButton}>
-          <Text style={styles.plus}>+</Text>
-        </Pressable>
-      </View>
-
-      <View>
-        <Text>{group?.friends}</Text>
-      </View>
+        {/* Selected group friends */}
+        <View style={styles.friendsContainer}>
+          {group ? (
+            <AppText variant="body">{group.friends}</AppText>
+          ) : (
+            <AppText variant="caption">
+              Select a group to see your friends.
+            </AppText>
+          )}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -56,68 +90,68 @@ export default function FriendsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "white",
-    justifyContent: "flex-start",
-    alignItems: "center",
+    backgroundColor: COLORS.background,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
   },
 
-  title: {
-    fontSize: 32,
-    fontWeight: "bold",
-  },
-
-  subtitle: {
-    fontSize: 16,
-    marginTop: 10,
+  buttonContainer: {
+    gap: SPACING.sm,
+    alignItems: "flex-start",
+    marginVertical: SPACING.lg,
   },
 
   tabBar: {
-    fontSize: 16,
-    marginTop: 10,
     flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.sm,
+    marginTop: SPACING.md,
+    paddingBottom: SPACING.sm,
   },
 
   tab: {
-    fontSize: 16,
-    marginTop: 10,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.md,
     borderWidth: 1,
-    padding: 5,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.white,
   },
 
   activeTab: {
-    backgroundColor: "#E5E7EB",
-    borderBottomWidth: 2,
-    borderBottomColor: "#007AFF",
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+
+  tabText: {
+    color: COLORS.text,
+  },
+
+  activeTabText: {
+    color: COLORS.white,
+    fontWeight: "600",
+  },
+
+  plusButton: {
+    width: 38,
+    height: 38,
+    borderRadius: RADIUS.round,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   plus: {
-    fontSize: 16,
-    color: "magenta",
-  },
-  plusButton: {
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 20,
-    alignItems: "center",
-    margin: 10,
-    borderWidth: 2,
-    borderColor: "dark-slate-gray",
-  },
-  buttonContainer: {
-    padding: 20,
-  },
-  button: {
-    backgroundColor: "#333",
-    paddingVertical: 15,
-    paddingHorizontal: 25,
-    borderRadius: 10,
-    alignItems: "center",
-    margin: 10,
+    fontSize: 24,
+    color: COLORS.primary,
   },
 
-  buttonText: {
-    color: "white",
-    fontSize: 18,
-    fontWeight: "bold",
+  friendsContainer: {
+    marginTop: SPACING.lg,
+    padding: SPACING.md,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.md,
+    minHeight: 100,
   },
 });

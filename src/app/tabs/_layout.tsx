@@ -15,13 +15,6 @@ export default function TabLayout() {
       />
 
       <Tabs.Screen
-        name="receipts"
-        options={{
-          title: "Receipts",
-        }}
-      />
-
-      <Tabs.Screen
         name="friends"
         options={{
           title: "Friends",

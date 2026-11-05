@@ -1,38 +1,65 @@
+import AppButton from "@/components/AppButton";
+import AppText from "@/components/AppText";
+import { COLORS, SPACING } from "@/constants/theme";
 import { receipts } from "@/data/receipts";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function HomeScreen() {
   return (
     <SafeAreaView style={styles.container}>
-      <Text style={styles.title}>BillSplitter</Text>
-      <Text style={styles.subtitle}>Split your bill with friends</Text>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {/* Action buttons */}
+        <View style={styles.buttonContainer}>
+          <AppButton
+            title="▣  Scan Receipt"
+            onPress={() => router.push("/split-bill/scan-receipts")}
+            variant="outline"
+          />
 
-      <View style={styles.buttonContainer}>
-        <Pressable
-          style={styles.button}
-          onPress={() => router.push("/split-bill/scan-receipts")}
-        >
-          <Text style={styles.buttonText}>Scan Receipt</Text>
-        </Pressable>
-        <Pressable
-          style={styles.button}
-          onPress={() => router.push("/split-bill/manual-receipt")}
-        >
-          <Text style={styles.buttonText}>Manually add receipt</Text>
-        </Pressable>
-      </View>
-      <View>
-        <Text style={styles.title}>Recent Receipts:</Text>
-        {receipts.slice(0, 2).map((receipt) => (
-          <View key={receipt.name}>
-            <Text>{receipt.restaurant}</Text>
-            <Text>{receipt.name}</Text>
-            <Text>${receipt.price.toFixed(2)}</Text>
-          </View>
-        ))}
-      </View>
+          <AppButton
+            title="＋  Manual Entry"
+            onPress={() => router.push("/split-bill/manual-receipt")}
+            variant="outline"
+          />
+        </View>
+
+        {/* Divider */}
+        <View style={styles.divider} />
+
+        {/* Past receipts */}
+        <AppText variant="heading">Past Receipts:</AppText>
+
+        <View style={styles.receiptList}>
+          {receipts.slice(0, 5).map((receipt) => (
+            <View key={receipt.name} style={styles.receiptRow}>
+              {/* Receipt information */}
+              <View style={styles.receiptInfo}>
+                <AppText variant="body" style={styles.receiptName}>
+                  {receipt.name}
+                </AppText>
+
+                <AppText variant="body">{receipt.restaurant}</AppText>
+
+                <AppText variant="caption">${receipt.price.toFixed(2)}</AppText>
+              </View>
+
+              {/* Edit and delete icons */}
+              <View style={styles.receiptActions}>
+                <Text style={styles.editIcon}>✎</Text>
+                <Text style={styles.deleteIcon}>▣</Text>
+              </View>
+            </View>
+          ))}
+
+          {receipts.length === 0 && (
+            <AppText variant="caption">
+              No receipts yet. Start by scanning or adding one!
+            </AppText>
+          )}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -40,36 +67,59 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "white",
-    justifyContent: "flex-start",
-    padding: 30,
-  },
-
-  title: {
-    fontSize: 32,
-    fontWeight: "bold",
-  },
-
-  subtitle: {
-    fontSize: 16,
-    marginTop: 10,
+    backgroundColor: COLORS.background,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
   },
 
   buttonContainer: {
-    padding: 20,
-  },
-  button: {
-    backgroundColor: "#333",
-    paddingVertical: 15,
-    paddingHorizontal: 25,
-    borderRadius: 10,
-    alignItems: "center",
-    margin: 10,
+    alignItems: "flex-start",
+    gap: SPACING.sm,
+    marginVertical: SPACING.lg,
+    marginLeft: SPACING.sm,
   },
 
-  buttonText: {
-    color: "white",
-    fontSize: 18,
-    fontWeight: "bold",
+  divider: {
+    height: 1.5,
+    backgroundColor: COLORS.secondary,
+    marginBottom: SPACING.md,
+  },
+
+  receiptList: {
+    gap: SPACING.lg,
+    paddingHorizontal: SPACING.sm,
+    marginTop: SPACING.md,
+  },
+
+  receiptRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
+  receiptInfo: {
+    flex: 1,
+    gap: SPACING.xs,
+  },
+
+  receiptName: {
+    fontWeight: "600",
+  },
+
+  receiptActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: SPACING.lg,
+    paddingHorizontal: SPACING.sm,
+  },
+
+  editIcon: {
+    fontSize: 23,
+    color: COLORS.primary,
+  },
+
+  deleteIcon: {
+    fontSize: 20,
+    color: COLORS.textSecondary,
   },
 });
