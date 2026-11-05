@@ -66,14 +66,17 @@ export default function ScanReceiptScreen() {
   };
 
   // Inside your screen's processing function:
+
   async function processReceipt() {
     if (!imageUri) return;
 
     try {
+      setLoading(true);
+
       const result = await scanReceipt(imageUri);
 
       router.push({
-        pathname: "/split-bill/confirm-receipt",
+        pathname: "/split-bill/manual-receipt",
         params: {
           imageUri,
           receiptText: result.text,
@@ -82,6 +85,13 @@ export default function ScanReceiptScreen() {
       });
     } catch (error) {
       console.error("Error processing receipt:", error);
+
+      Alert.alert(
+        "Scanning Error",
+        "Could not process your receipt. Please try again.",
+      );
+    } finally {
+      setLoading(false);
     }
   }
 
