@@ -1,12 +1,13 @@
 import { COLORS, FONTS, RADIUS, SPACING } from "@/constants/theme";
 import { Receipt } from "@/types/receipts";
+import type { AIReceipt } from "@/utils/ocr";
 import {
   parseReceiptText,
   readOCRBlocks,
   reconstructReceiptRows,
 } from "@/utils/receiptParser";
 import { router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Image,
@@ -35,40 +36,80 @@ function formatAmount(value: number | undefined): string {
   return value != null && Number.isFinite(value) ? String(value) : "";
 }
 
+function getParsedReceipt(
+  aiReceipt: string,
+  receiptText: string,
+): Receipt | null {
+  // First choice: Gemini AI
+  if (aiReceipt) {
+    try {
+      const parsed = JSON.parse(aiReceipt) as AIReceipt;
+
+      const validItems =
+        Array.isArray(parsed.items) &&
+        parsed.items.every(
+          (item) =>
+            typeof item.name === "string" &&
+            typeof item.price === "number" &&
+            Number.isFinite(item.price) &&
+            Number.isInteger(item.quantity) &&
+            item.quantity > 0,
+        );
+
+      if (
+        validItems &&
+        typeof parsed.restaurant === "string" &&
+        ["subtotal", "tax", "tip", "total"].every(
+          (key) =>
+            typeof parsed[key as keyof AIReceipt] === "number" &&
+            Number.isFinite(parsed[key as keyof AIReceipt] as number),
+        )
+      ) {
+        console.log("Using Gemini AI parser");
+        return parsed;
+      }
+    } catch (error) {
+      console.warn("Invalid Gemini receipt:", error);
+    }
+  }
+
+  // Second choice: existing regex parser
+  if (receiptText.trim()) {
+    console.log("Using regex fallback parser");
+    return parseReceiptText(receiptText);
+  }
+
+  return null;
+}
+
 export default function ManualReceiptScreen() {
-  const { imageUri, receiptText, ocrBlocks } = useLocalSearchParams<{
+  const { imageUri, receiptText, ocrBlocks, aiReceipt } = useLocalSearchParams<{
     imageUri?: string;
     receiptText?: string;
     ocrBlocks?: string;
+    aiReceipt?: string;
   }>();
 
-  // Parse OCR data once when the screen loads.
+  // Use Gemini AI first, regex parser as fallback
   const scannedReceipt = useMemo<Receipt | null>(() => {
+    const aiParam = getParam(aiReceipt);
     const textParam = getParam(receiptText);
     const blocksParam = getParam(ocrBlocks);
 
-    if (!textParam && !blocksParam) return null;
+    // Reconstruct the OCR text if coordinates are available
+    let text = textParam;
 
-    try {
-      let text = textParam;
+    if (blocksParam) {
+      const blocks = readOCRBlocks(blocksParam);
+      const rows = reconstructReceiptRows(blocks);
 
-      if (blocksParam) {
-        const blocks = readOCRBlocks(blocksParam);
-        const rows = reconstructReceiptRows(blocks);
-
-        if (rows.length > 0) {
-          text = rows.join("\n");
-        }
+      if (rows.length > 0) {
+        text = rows.join("\n");
       }
-
-      if (!text.trim()) return null;
-
-      return parseReceiptText(text) as Receipt;
-    } catch (error) {
-      console.error("Could not parse receipt:", error);
-      return null;
     }
-  }, [receiptText, ocrBlocks]);
+
+    return getParsedReceipt(aiParam, text);
+  }, [aiReceipt, receiptText, ocrBlocks]);
 
   const [restaurant, setRestaurant] = useState(
     scannedReceipt?.restaurant ?? "",
@@ -89,7 +130,25 @@ export default function ManualReceiptScreen() {
 
   const [tax, setTax] = useState(formatAmount(scannedReceipt?.tax));
   const [tip, setTip] = useState(formatAmount(scannedReceipt?.tip));
+  useEffect(() => {
+    if (!scannedReceipt) return;
 
+    setRestaurant(scannedReceipt.restaurant ?? "");
+
+    setItems(
+      scannedReceipt.items.length > 0
+        ? scannedReceipt.items.map((item, index) => ({
+            id: item.id || `ocr-${index}`,
+            name: item.name,
+            price: formatAmount(item.price),
+            quantity: String(item.quantity || 1),
+          }))
+        : [{ id: "1", name: "", price: "", quantity: "1" }],
+    );
+
+    setTax(formatAmount(scannedReceipt.tax));
+    setTip(formatAmount(scannedReceipt.tip));
+  }, [scannedReceipt]);
   // Calculate subtotal from the editable item fields.
   const subtotal = items.reduce((sum, item) => {
     const price = Number(item.price) || 0;

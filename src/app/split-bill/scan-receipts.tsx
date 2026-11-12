@@ -81,6 +81,7 @@ export default function ScanReceiptScreen() {
           imageUri,
           receiptText: result.text,
           ocrBlocks: JSON.stringify(result.blocks),
+          aiReceipt: result.receipt ? JSON.stringify(result.receipt) : "",
         },
       });
     } catch (error) {

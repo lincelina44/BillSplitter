@@ -118,11 +118,10 @@ export default function AssignFriendsScreen() {
     router.push({
       pathname: "/split-bill/money-owed",
       params: {
-        receiptData: JSON.stringify(receipt),
         items: JSON.stringify(items),
         friends: JSON.stringify(availableFriends),
-        selectedEaters: JSON.stringify(selectedFriendIds),
-        splitType: "item",
+        tax: String(receipt?.tax ?? 0),
+        tip: String(receipt?.tip ?? 0),
       },
     });
   }

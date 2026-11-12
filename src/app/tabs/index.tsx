@@ -3,7 +3,7 @@ import AppText from "@/components/AppText";
 import { COLORS, SPACING } from "@/constants/theme";
 import { receipts } from "@/data/receipts";
 import { router } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function HomeScreen() {
@@ -13,13 +13,13 @@ export default function HomeScreen() {
         {/* Action buttons */}
         <View style={styles.buttonContainer}>
           <AppButton
-            title="▣  Scan Receipt"
+            title="+ Scan Receipt"
             onPress={() => router.push("/split-bill/scan-receipts")}
-            variant="outline"
+            variant="primary"
           />
 
           <AppButton
-            title="＋  Manual Entry"
+            title="+ Manual Entry"
             onPress={() => router.push("/split-bill/manual-receipt")}
             variant="outline"
           />
@@ -43,12 +43,6 @@ export default function HomeScreen() {
                 <AppText variant="body">{receipt.restaurant}</AppText>
 
                 <AppText variant="caption">${receipt.price.toFixed(2)}</AppText>
-              </View>
-
-              {/* Edit and delete icons */}
-              <View style={styles.receiptActions}>
-                <Text style={styles.editIcon}>✎</Text>
-                <Text style={styles.deleteIcon}>▣</Text>
               </View>
             </View>
           ))}

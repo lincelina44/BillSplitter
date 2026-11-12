@@ -1,8 +1,16 @@
+const path = require("path");
+
+require("dotenv").config({
+  path: path.join(__dirname, ".env"),
+  override: true,
+});
+
 const express = require("express");
 const multer = require("multer");
 const cors = require("cors");
 const vision = require("@google-cloud/vision");
 const pool = require("./db");
+const { parseReceiptAI } = require("./aiParser");
 
 const app = express();
 
@@ -22,13 +30,34 @@ app.post("/api/ocr", upload.single("receipt"), async (req, res) => {
       });
     }
 
+    // Step 1: Google Vision OCR
     const [result] = await client.documentTextDetection({
       image: { content: req.file.buffer },
     });
 
     const text = result.fullTextAnnotation?.text ?? "";
 
-    res.json({ text });
+    console.log("OCR text extracted:", text.length, "characters");
+
+    // Step 2: Gemini AI parsing
+    let receipt = null;
+
+    if (text.trim()) {
+      try {
+        receipt = await parseReceiptAI(text);
+
+        console.log("Gemini parsed:", receipt.items.length, "items");
+      } catch (error) {
+        console.error("Gemini parsing failed:", error.message);
+      }
+    }
+
+    // Step 3: Return OCR and AI data
+    res.json({
+      text,
+      blocks: [],
+      receipt,
+    });
   } catch (error) {
     console.error("OCR error:", error.message);
 

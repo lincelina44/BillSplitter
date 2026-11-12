@@ -21,15 +21,15 @@ export default function FriendsScreen() {
         {/* Friend actions */}
         <View style={styles.buttonContainer}>
           <AppButton
-            title="Import Contacts"
+            title="+ Import Contacts"
             onPress={() => console.log("Import contacts")}
-            variant="outline"
+            variant="primary"
           />
 
           <AppButton
             title="+  Add Friend"
             onPress={() => console.log("Add friend")}
-            variant="primary"
+            variant="outline"
           />
         </View>
 

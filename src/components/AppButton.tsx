@@ -47,6 +47,8 @@ const styles = StyleSheet.create({
 
   primary: {
     backgroundColor: COLORS.primary,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
   },
 
   outline: {

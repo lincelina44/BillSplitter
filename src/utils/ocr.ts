@@ -1,3 +1,4 @@
+import type { Receipt } from "@/types/receipts";
 import { File } from "expo-file-system";
 import { fetch } from "expo/fetch";
 
@@ -11,9 +12,16 @@ export type OCRBlock = {
   height: number;
 };
 
+export type AIReceipt = Receipt & {
+  detectedSubtotal: boolean;
+  detectedTotal: boolean;
+  needsReview?: boolean;
+};
+
 export type OCRResult = {
   text: string;
   blocks: OCRBlock[];
+  receipt: AIReceipt | null;
 };
 
 // Check that an OCR block is valid
@@ -65,17 +73,29 @@ export async function scanReceipt(imageUri: string): Promise<OCRResult> {
   const data = result as {
     text: string;
     blocks?: unknown;
+    receipt?: unknown;
   };
 
   const blocks = Array.isArray(data.blocks)
     ? data.blocks.filter(isValidOCRBlock)
     : [];
 
+  // Basic check for AI receipt data
+  const receipt =
+    typeof data.receipt === "object" &&
+    data.receipt !== null &&
+    "items" in data.receipt &&
+    Array.isArray(data.receipt.items)
+      ? (data.receipt as AIReceipt)
+      : null;
+
   console.log("OCR text:", data.text);
   console.log("OCR blocks:", blocks.length);
+  console.log("AI receipt received:", receipt !== null);
 
   return {
     text: data.text,
     blocks,
+    receipt,
   };
 }
