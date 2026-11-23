@@ -78,11 +78,10 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Log out */}
         <View style={styles.logoutContainer}>
           <AppButton
-            title="Log Out"
-            onPress={() => console.log("Log out")}
+            title="Log In / Create Account"
+            onPress={() => console.log("Log in")}
             variant="outline"
           />
         </View>
