@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -81,7 +82,7 @@ export default function ProfileScreen() {
         <View style={styles.logoutContainer}>
           <AppButton
             title="Log In / Create Account"
-            onPress={() => console.log("Log in")}
+            onPress={() => router.push("./login")}
             variant="outline"
           />
         </View>

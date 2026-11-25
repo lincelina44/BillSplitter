@@ -1,13 +1,13 @@
-import { supabase } from "@/lib/supabase";
 import { useState } from "react";
 import {
-    Alert,
-    Pressable,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
+import { supabase } from "../../../lib/supabase";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
