@@ -1,3 +1,5 @@
+import AppButton from "@/components/AppButton";
+import { router } from "expo-router";
 import { useState } from "react";
 import {
   Alert,
@@ -7,7 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { supabase } from "../../../lib/supabase";
+import { supabase } from "../../lib/supabase";
 
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
@@ -17,17 +19,25 @@ export default function LoginScreen() {
   async function handleLogin() {
     setLoading(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
 
-    setLoading(false);
+      if (error) {
+        Alert.alert("Login Failed", error.message);
+        return;
+      }
 
-    if (error) {
-      Alert.alert("Login Failed", error.message);
-    } else {
-      Alert.alert("Success", "You are logged in!");
+      router.replace("/tabs");
+    } catch {
+      Alert.alert(
+        "Login Failed",
+        "Could not complete sign-in. Please try again.",
+      );
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -55,7 +65,6 @@ export default function LoginScreen() {
     <View style={styles.container}>
       <Text style={styles.title}>BillSplitter</Text>
       <Text style={styles.subtitle}>Log in to save your bills</Text>
-
       <TextInput
         style={styles.input}
         placeholder="Email"
@@ -64,7 +73,6 @@ export default function LoginScreen() {
         value={email}
         onChangeText={setEmail}
       />
-
       <TextInput
         style={styles.input}
         placeholder="Password"
@@ -72,10 +80,14 @@ export default function LoginScreen() {
         value={password}
         onChangeText={setPassword}
       />
-
       <Pressable style={styles.button} onPress={handleLogin} disabled={loading}>
         <Text style={styles.buttonText}>Log In</Text>
       </Pressable>
+      <AppButton
+        title={loading ? "Logging in…" : "Log In"}
+        onPress={handleLogin}
+        variant="primary"
+      />
 
       <Pressable
         style={styles.signUpButton}

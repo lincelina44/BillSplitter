@@ -1,48 +1,84 @@
-import { router } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import { COLORS, FONTS, RADIUS, SPACING } from "@/constants/theme";
+import type { Session } from "@supabase/supabase-js";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { supabase } from "../../../lib/supabase";
 
 export default function ProfileScreen() {
   const [notifications, setNotifications] = useState(true);
 
+  const [session, setSession] = useState<Session | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setCheckingSession(false);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const user = session?.user;
+  const email = user?.email;
+  const fullName = user?.user_metadata?.full_name;
+  const name =
+    typeof fullName === "string" && fullName.trim() ? fullName.trim() : null;
+  const avatarInitial = (name || email || "U").charAt(0).toUpperCase();
+
+  async function handleLogout() {
+    if (signingOut) return;
+
+    setSigningOut(true);
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+
+      if (error) {
+        Alert.alert("Log Out Failed", error.message);
+      }
+    } catch {
+      Alert.alert("Log Out Failed", "Please try again.");
+    } finally {
+      setSigningOut(false);
+    }
+  }
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Page heading */}
         <AppText variant="title">Profile</AppText>
 
-        {/* Profile information */}
-        <View style={styles.profileHeader}>
-          <View style={styles.avatar}>
-            <AppText style={styles.avatarText}>U</AppText>
-          </View>
+        {user && (
+          <>
+            <View style={styles.profileHeader}>
+              <View style={styles.avatar}>
+                <AppText style={styles.avatarText}>{avatarInitial}</AppText>
+              </View>
 
-          <View style={styles.profileInfo}>
-            <AppText variant="heading">Your Name</AppText>
-            <AppText variant="caption">user@email.com</AppText>
-          </View>
+              <View style={styles.profileInfo}>
+                <AppText variant="heading">{name ?? "Your account"}</AppText>
+                {email && <AppText variant="caption">{email}</AppText>}
+              </View>
+            </View>
 
-          <Pressable onPress={() => console.log("Edit profile")}>
-            <AppText style={styles.editText}>Edit</AppText>
-          </Pressable>
-        </View>
+            <View style={styles.section}>
+              <AppText variant="heading">Personal Information</AppText>
 
-        {/* Personal information */}
-        <View style={styles.section}>
-          <AppText variant="heading">Personal Information</AppText>
-
-          <View style={styles.infoCard}>
-            <InfoRow label="Name" value="Your Name" />
-            <InfoRow label="Email" value="user@email.com" />
-            <InfoRow label="Phone" value="Not added" />
-          </View>
-        </View>
-
+              <View style={styles.infoCard}>
+                <InfoRow label="Name" value={name ?? "Not added"} />
+                <InfoRow label="Email" value={email ?? "Not added"} />
+                <InfoRow label="Phone" value={user.phone || "Not added"} />
+              </View>
+            </View>
+          </>
+        )}
         {/* App preferences */}
         <View style={styles.section}>
           <AppText variant="heading">Preferences</AppText>
@@ -78,13 +114,22 @@ export default function ProfileScreen() {
             <SettingsRow title="About BillSplitter" />
           </View>
         </View>
-
         <View style={styles.logoutContainer}>
-          <AppButton
-            title="Log In / Create Account"
-            onPress={() => router.push("./login")}
-            variant="outline"
-          />
+          {checkingSession ? (
+            <AppText variant="caption">Checking sign-in…</AppText>
+          ) : user ? (
+            <AppButton
+              title={signingOut ? "Logging out…" : "Log Out"}
+              onPress={handleLogout}
+              variant="outline"
+            />
+          ) : (
+            <AppButton
+              title="Log In / Create Account"
+              onPress={() => router.push("/login")}
+              variant="outline"
+            />
+          )}
         </View>
 
         <AppText variant="caption" style={styles.version}>
