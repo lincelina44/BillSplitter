@@ -27,9 +27,11 @@ type Item = {
 };
 
 export default function AssignFriendsScreen() {
-  const { receiptData, selectedEaters } = useLocalSearchParams<{
+  const { receiptData, selectedEaters, payerId, operationId } = useLocalSearchParams<{
     receiptData: string;
     selectedEaters: string;
+    payerId?: string;
+    operationId?: string;
   }>();
 
   // Read the receipt passed from Eaters.
@@ -118,6 +120,8 @@ export default function AssignFriendsScreen() {
     router.push({
       pathname: "/split-bill/money-owed",
       params: {
+        payerId: payerId ?? "",
+        operationId: operationId ?? "",
         items: JSON.stringify(items),
         friends: JSON.stringify(availableFriends),
         tax: String(receipt?.tax ?? 0),
