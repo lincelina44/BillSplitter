@@ -1,184 +1,134 @@
+import AppButton from "@/components/AppButton";
+import AppText from "@/components/AppText";
+import { COLORS, SPACING } from "@/constants/theme";
+import { friends as friendList } from "@/data/friends-list";
+import type { Receipt } from "@/types/receipts";
+import {
+  formatMoney,
+  newOperationId,
+  recordFriendActivity,
+  type FriendAmount,
+} from "@/utils/friend-balances";
+import {
+  calculateShares,
+  type SplitItem,
+  type SplitPerson,
+} from "@/utils/split-balances";
 import { router, useLocalSearchParams } from "expo-router";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useRef, useState } from "react";
+import { ScrollView, Share, StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { supabase } from "../../../lib/supabase";
 
-type Friend = {
-  id: string;
-  name: string;
-  initial: string;
-};
+const me = friendList[0];
 
-type Item = {
-  id: string;
-  name: string;
-  price: number;
-  friendIds: string[];
-};
+function readSplit(params: Record<string, string | string[] | undefined>) {
+  const payer = friendList.find((friend) => friend.id === params.payerId) ?? me;
+  try {
+    if (typeof params.friends === "string" && typeof params.items === "string") {
+      const people: SplitPerson[] = JSON.parse(params.friends);
+      const items: SplitItem[] = JSON.parse(params.items);
+      return {
+        payer,
+        shares: calculateShares(people, items, Number(params.tax ?? 0) + Number(params.tip ?? 0)),
+      };
+    }
+
+    if (typeof params.receiptData === "string" && typeof params.selectedEaters === "string") {
+      const receipt: Receipt = JSON.parse(params.receiptData);
+      const selected: string[] = JSON.parse(params.selectedEaters);
+      const people = friendList.filter((friend) => selected.includes(friend.id));
+      return { payer, shares: calculateShares(people, [{ price: receipt.total, friendIds: selected }], 0) };
+    }
+  } catch {
+    // A missing or invalid route payload is presented as an empty split.
+  }
+  return { payer, shares: [] };
+}
 
 export default function MoneyOwedScreen() {
   const params = useLocalSearchParams();
+  const { payer, shares } = readSplit(params);
+  const [operationId] = useState(() =>
+    typeof params.operationId === "string" && params.operationId
+      ? params.operationId
+      : newOperationId(),
+  );
+  const pending = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [message, setMessage] = useState("");
 
-  const friends: Friend[] = params.friends
-    ? JSON.parse(params.friends as string)
-    : [];
-
-  const items: Item[] = params.items ? JSON.parse(params.items as string) : [];
-
-  const tax = Number(params.tax ?? 0);
-  const tip = Number(params.tip ?? 0);
-
-  const totals: Record<string, number> = {};
-
-  friends.forEach((friend) => {
-    totals[friend.id] = 0;
+  const owed = shares.filter((share) => share.id !== payer.id && share.cents > 0);
+  const entries: FriendAmount[] = owed.flatMap((share) => {
+    if (payer.id === me.id) {
+      return [{ friend_id: share.id, friend_name: share.name, amount_cents: share.cents }];
+    }
+    if (share.id === me.id) {
+      return [{ friend_id: payer.id, friend_name: payer.name, amount_cents: -share.cents }];
+    }
+    return [];
   });
 
-  // Calculate the subtotal of the assigned receipt items.
-  const subtotal = items.reduce((sum, item) => sum + item.price, 0);
+  async function saveSplit() {
+    if (pending.current || saved || !entries.length) return;
 
-  // Divide each item equally among its assigned friends.
-  items.forEach((item) => {
-    if (item.friendIds.length === 0) return;
+    pending.current = true;
+    setSaving(true);
+    setMessage("");
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw new Error(error.message);
+      if (!data.session) {
+        setMessage("Sign in from Profile to save splits to your balances.");
+        return;
+      }
+      await recordFriendActivity(data.session.user.id, operationId, "split", entries);
+      setSaved(true);
+      setMessage("Split saved to Balances.");
+    } catch (reason) {
+      setMessage(reason instanceof Error ? reason.message : "Could not save split.");
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  }
 
-    const amountPerPerson = item.price / item.friendIds.length;
-
-    item.friendIds.forEach((friendId) => {
-      totals[friendId] = (totals[friendId] || 0) + amountPerPerson;
-    });
-  });
-
-  // Allocate tax and tip proportionally to each person's food share.
-  friends.forEach((friend) => {
-    if (subtotal === 0) return;
-
-    const foodShare = totals[friend.id];
-    const taxShare = (foodShare / subtotal) * tax;
-    const tipShare = (foodShare / subtotal) * tip;
-
-    totals[friend.id] += taxShare + tipShare;
+  const lines = owed.map((share) => {
+    const debtor = share.id === me.id ? "You owe" : `${share.name} owes`;
+    return `${debtor} ${payer.id === me.id ? "you" : payer.name} ${formatMoney(share.cents)}`;
   });
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Money Owed</Text>
-
-      {friends.length === 0 ? (
-        <Text>No friends were received. Go back and select friends.</Text>
-      ) : (
-        <View style={styles.list}>
-          {friends
-            .filter((friend) => totals[friend.id] > 0)
-            .map((friend) => (
-              <View key={friend.id} style={styles.row}>
-                <View style={styles.person}>
-                  <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>{friend.initial}</Text>
-                  </View>
-
-                  <Text style={styles.name}>{friend.name}</Text>
-                </View>
-
-                <Text style={styles.amount}>
-                  owes you ${totals[friend.id].toFixed(2)}
-                </Text>
-              </View>
-            ))}
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <AppText variant="title">Money Owed</AppText>
+        {shares.length === 0 && <AppText>Go back and select who shared the receipt.</AppText>}
+        {shares.length > 0 && owed.length === 0 && <AppText>No money is owed for this split.</AppText>}
+        {owed.map((share, index) => <AppText key={share.id}>{lines[index]}</AppText>)}
+        {message ? <AppText accessibilityLiveRegion="polite">{message}</AppText> : null}
+        {entries.length > 0 && !saved && (
+          <AppButton title={saving ? "Saving…" : "Save split"} onPress={saveSplit} />
+        )}
+        {saved && <AppButton title="View balances" onPress={() => router.replace("/tabs/balances")} />}
+        {owed.length > 0 && (
+          <AppButton title="Share" variant="outline" onPress={async () => {
+            try {
+              await Share.share({ message: lines.join("\n") });
+            } catch {
+              setMessage("Could not share this split.");
+            }
+          }} />
+        )}
+        <View>
+          <AppButton title="Return Home" variant="secondary" onPress={() => router.replace("/tabs")} />
         </View>
-      )}
-
-      <View style={styles.bottom}>
-        <TouchableOpacity
-          style={styles.shareButton}
-          onPress={() => {
-            // Add Share API later.
-          }}
-        >
-          <Text style={styles.shareText}>↗ Share</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.returnButton}
-          onPress={() => router.replace("/")}
-        >
-          <Text style={styles.returnText}>⌂ Return</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#fff",
-    paddingHorizontal: 24,
-    paddingTop: 70,
-  },
-  title: {
-    fontSize: 36,
-    fontWeight: "700",
-    marginBottom: 35,
-  },
-  list: {
-    gap: 25,
-  },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-  },
-  person: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    flexShrink: 1,
-  },
-  avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "#222",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  avatarText: {
-    color: "#fff",
-    fontWeight: "700",
-    fontSize: 16,
-  },
-  name: {
-    fontSize: 18,
-    fontWeight: "600",
-  },
-  amount: {
-    fontSize: 15,
-    color: "#159447",
-    fontWeight: "600",
-    flexShrink: 0,
-  },
-  bottom: {
-    marginTop: "auto",
-    marginBottom: 50,
-    alignItems: "center",
-    gap: 18,
-  },
-  shareButton: {
-    borderWidth: 2,
-    borderColor: "#111",
-    borderRadius: 9,
-    paddingVertical: 12,
-    paddingHorizontal: 35,
-  },
-  shareText: {
-    fontSize: 18,
-    fontWeight: "600",
-  },
-  returnButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 25,
-  },
-  returnText: {
-    fontSize: 17,
-    fontWeight: "600",
-  },
+  container: { flex: 1, backgroundColor: COLORS.background },
+  content: { padding: SPACING.lg, gap: SPACING.md },
 });

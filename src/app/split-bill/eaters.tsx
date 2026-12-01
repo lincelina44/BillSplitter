@@ -1,3 +1,4 @@
+import { newOperationId } from "@/utils/friend-balances";
 import { friends } from "@/data/friends-list";
 import { Receipt } from "@/types/receipts";
 import { router, useLocalSearchParams } from "expo-router";
@@ -33,6 +34,8 @@ export default function EatersScreen() {
 
   const [selectedEaters, setSelectedEaters] = useState<string[]>([]);
 
+  const [payerId, setPayerId] = useState(friends[0].id);
+
   function toggleEater(id: string) {
     setSelectedEaters((current) =>
       current.includes(id)
@@ -59,6 +62,8 @@ export default function EatersScreen() {
       receiptData: JSON.stringify(receipt),
       selectedEaters: JSON.stringify(selectedEaters),
       splitType,
+      payerId,
+      operationId: newOperationId(),
     };
 
     if (splitType === "equal") {
@@ -156,6 +161,24 @@ export default function EatersScreen() {
         <View style={styles.line} />
 
         {/* Split options */}
+        <Text style={styles.splitTitle}>Who paid?</Text>
+        <View style={styles.peopleContainer}>
+          {friends.map((friend) => (
+            <Pressable
+              key={friend.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: payerId === friend.id }}
+              onPress={() => setPayerId(friend.id)}
+              style={[styles.equalButton, payerId === friend.id && styles.byItemButton]}
+            >
+              <Text style={payerId === friend.id ? styles.byItemText : styles.equalText}>
+                {friend.name}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+
+        <View style={styles.line} />
         <Text style={styles.splitTitle}>Split:</Text>
 
         <View style={styles.splitButtons}>
