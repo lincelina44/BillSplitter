@@ -32,6 +32,17 @@ export default function EatersScreen() {
   }
 
   const [selectedEaters, setSelectedEaters] = useState<string[]>([]);
+  const [payerId, setPayerId] = useState("1");
+  const [step, setStep] = useState<"eaters" | "payer">("eaters");
+
+  function finishSelectingEaters() {
+    if (selectedEaters.length === 0) {
+      Alert.alert("Select at least one person who ate.");
+      return;
+    }
+
+    setStep("payer");
+  }
 
   function toggleEater(id: string) {
     setSelectedEaters((current) =>
@@ -59,12 +70,26 @@ export default function EatersScreen() {
       receiptData: JSON.stringify(receipt),
       selectedEaters: JSON.stringify(selectedEaters),
       splitType,
+      payerId,
     };
 
     if (splitType === "equal") {
       router.push({
         pathname: "/split-bill/money-owed",
-        params,
+        params: {
+          payerId,
+          friends: JSON.stringify(
+            friends.filter((friend) => selectedEaters.includes(friend.id)),
+          ),
+          items: JSON.stringify([
+            {
+              id: "equal-split",
+              name: "Receipt total",
+              price: receipt.total,
+              friendIds: selectedEaters,
+            },
+          ]),
+        },
       });
     } else {
       router.push({
@@ -120,63 +145,97 @@ export default function EatersScreen() {
         </View>
 
         <View style={styles.line} />
+        {step === "eaters" ? (
+          <>
+            <Text style={styles.instructions}>Who ate?</Text>
 
-        {/* Select eaters */}
-        <Text style={styles.instructions}>Select friend(s) who ate:</Text>
+            <View style={styles.peopleContainer}>
+              {friends.map((friend) => {
+                const isSelected = selectedEaters.includes(friend.id);
 
-        <View style={styles.peopleContainer}>
-          {friends.map((friend) => {
-            const isSelected = selectedEaters.includes(friend.id);
-
-            return (
-              <Pressable
-                key={friend.id}
-                style={styles.person}
-                onPress={() => toggleEater(friend.id)}
-              >
-                <View
-                  style={[styles.circle, isSelected && styles.selectedCircle]}
-                >
-                  <Text
-                    style={[
-                      styles.initial,
-                      isSelected && styles.selectedInitial,
-                    ]}
+                return (
+                  <Pressable
+                    key={friend.id}
+                    style={styles.person}
+                    onPress={() => toggleEater(friend.id)}
                   >
-                    {friend.initial}
+                    <View
+                      style={[
+                        styles.circle,
+                        isSelected && styles.selectedCircle,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.initial,
+                          isSelected && styles.selectedInitial,
+                        ]}
+                      >
+                        {friend.initial}
+                      </Text>
+                    </View>
+
+                    <Text>{friend.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <TouchableOpacity
+              style={styles.byItemButton}
+              onPress={finishSelectingEaters}
+            >
+              <Text style={styles.byItemText}>Done</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <>
+            <Text style={styles.instructions}>Who paid the bill?</Text>
+
+            <View style={styles.peopleContainer} accessibilityRole="radiogroup">
+              {friends.map((friend) => (
+                <Pressable
+                  key={friend.id}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: payerId === friend.id }}
+                  onPress={() => setPayerId(friend.id)}
+                >
+                  <Text>
+                    {payerId === friend.id ? "●" : "○"} {friend.name}
                   </Text>
-                </View>
+                </Pressable>
+              ))}
+            </View>
 
-                <Text>{friend.name}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+            <View style={styles.line} />
 
-        <View style={styles.line} />
+            <Text style={styles.splitTitle}>Split</Text>
 
-        {/* Split options */}
-        <Text style={styles.splitTitle}>Split:</Text>
+            <View style={styles.splitButtons}>
+              <TouchableOpacity
+                style={styles.equalButton}
+                onPress={() => continueToSplit("equal")}
+              >
+                <Text style={styles.equalText}>Equal</Text>
+              </TouchableOpacity>
 
-        <View style={styles.splitButtons}>
-          <TouchableOpacity
-            style={styles.equalButton}
-            onPress={() => continueToSplit("equal")}
-          >
-            <Text style={styles.equalText}>Equal</Text>
-          </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.byItemButton}
+                onPress={() => continueToSplit("item")}
+              >
+                <Text style={styles.byItemText}>By Item</Text>
+              </TouchableOpacity>
+            </View>
 
-          <TouchableOpacity
-            style={styles.byItemButton}
-            onPress={() => continueToSplit("item")}
-          >
-            <Text style={styles.byItemText}>By Item</Text>
-          </TouchableOpacity>
-        </View>
+            <Text style={styles.selectedText}>
+              {selectedEaters.length} eater(s) selected
+            </Text>
 
-        <Text style={styles.selectedText}>
-          {selectedEaters.length} eater(s) selected
-        </Text>
+            <Pressable onPress={() => setStep("eaters")}>
+              <Text>Edit who ate</Text>
+            </Pressable>
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

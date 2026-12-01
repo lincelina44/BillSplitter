@@ -2,11 +2,108 @@ import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import { COLORS, SPACING } from "@/constants/theme";
 import { receipts } from "@/data/receipts";
-import { router } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { supabase } from "../../../lib/supabase";
+
+type SavedSplit = {
+  id: string;
+  created_at: string;
+  debts: {
+    friendId: string;
+    friendName: string;
+    amountCents: number;
+    paidAt?: string | null;
+  }[];
+};
 
 export default function HomeScreen() {
+  const [savedSplits, setSavedSplits] = useState<SavedSplit[]>([]);
+  const [status, setStatus] = useState("");
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      async function loadSavedSplits() {
+        setSavedSplits([]);
+        setStatus("Loading saved splits…");
+
+        try {
+          const { data: auth, error: sessionError } =
+            await supabase.auth.getSession();
+
+          if (!active) return;
+          if (sessionError) throw sessionError;
+
+          if (!auth.session) {
+            setStatus("Log in to see your saved splits.");
+            return;
+          }
+
+          const { data, error } = await supabase
+            .from("saved_splits")
+            .select("id, created_at, debts")
+            .eq("user_id", auth.session.user.id)
+            .order("created_at", { ascending: false });
+
+          if (!active) return;
+          if (error) throw error;
+
+          setSavedSplits(data ?? []);
+          setStatus(data?.length ? "" : "No saved splits yet.");
+        } catch (error) {
+          if (active) {
+            console.error("Could not load saved splits", error);
+            setStatus("Could not load saved splits.");
+          }
+        }
+      }
+
+      void loadSavedSplits();
+
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
+
+  const [markingPaid, setMarkingPaid] = useState(false);
+
+  async function handleMarkPaid(splitId: string, friendId: string) {
+    if (markingPaid) return;
+
+    setMarkingPaid(true);
+
+    try {
+      const { data, error } = await supabase.rpc("mark_split_debt_paid", {
+        p_split_id: splitId,
+        p_friend_id: friendId,
+      });
+
+      if (error) throw new Error(error.message);
+
+      if (!Array.isArray(data)) {
+        throw new Error("Could not find that debt in your saved splits.");
+      }
+
+      const updatedDebts: SavedSplit["debts"] = data;
+      setSavedSplits((current) =>
+        current.map((split) =>
+          split.id === splitId ? { ...split, debts: updatedDebts } : split,
+        ),
+      );
+    } catch (error) {
+      Alert.alert(
+        "Could not mark as paid",
+        error instanceof Error ? error.message : "Please try again.",
+      );
+    } finally {
+      setMarkingPaid(false);
+    }
+  }
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -52,6 +149,44 @@ export default function HomeScreen() {
               No receipts yet. Start by scanning or adding one!
             </AppText>
           )}
+        </View>
+        {/* Saved Splits heading, status, and list */}
+        <View style={styles.receiptList}>
+          <AppText variant="heading">Saved Splits</AppText>
+
+          {status ? <AppText variant="caption">{status}</AppText> : null}
+
+          {savedSplits.map((split) => (
+            <View key={split.id} style={styles.receiptInfo}>
+              <AppText variant="caption">
+                {new Date(split.created_at).toLocaleDateString()}
+              </AppText>
+
+              {split.debts.map((debt) => {
+                const amount = (debt.amountCents / 100).toFixed(2);
+
+                return (
+                  <View key={debt.friendId} style={styles.receiptRow}>
+                    <View style={styles.receiptInfo}>
+                      <AppText variant="body">
+                        {debt.paidAt
+                          ? `${debt.friendName} paid $${amount}`
+                          : `${debt.friendName} owes you $${amount}`}
+                      </AppText>
+                    </View>
+
+                    {!debt.paidAt && (
+                      <AppButton
+                        title={markingPaid ? "Saving…" : "Mark as Paid"}
+                        onPress={() => handleMarkPaid(split.id, debt.friendId)}
+                        variant="outline"
+                      />
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          ))}
         </View>
       </ScrollView>
     </SafeAreaView>
