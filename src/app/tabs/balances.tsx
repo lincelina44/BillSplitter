@@ -12,7 +12,7 @@ import {
 } from "@/utils/friend-balances";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../lib/supabase";
 
@@ -53,6 +53,8 @@ function AccountBalances({ accountId }: { accountId: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [creditorFilter, setCreditorFilter] = useState<string>();
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string>();
   const [amount, setAmount] = useState("");
   const [saving, setSaving] = useState(false);
@@ -110,10 +112,17 @@ function AccountBalances({ accountId }: { accountId: string }) {
     groups.set(balance.creditor_id, rows);
   }
 
+  const creditorIds = [...new Set([...friends.map((friend) => friend.id), ...groups.keys()])];
+  const creditorOptions = [
+    { id: undefined, label: "Everyone" },
+    ...creditorIds.map((id) => ({ id, label: id === "1" ? "Me" : personName(id) })),
+  ];
+  const selectedCreditor = creditorOptions.find((option) => option.id === creditorFilter);
   const query = search.trim().toLowerCase();
   const visibleGroups = Array.from(groups).filter(([creditorId, rows]) =>
-    personName(creditorId).toLowerCase().includes(query) ||
-    rows.some((row) => personName(row.debtor_id).toLowerCase().includes(query)),
+    (creditorFilter === undefined || creditorId === creditorFilter) &&
+    (personName(creditorId).toLowerCase().includes(query) ||
+      rows.some((row) => personName(row.debtor_id).toLowerCase().includes(query))),
   );
 
   return (
@@ -126,6 +135,37 @@ function AccountBalances({ accountId }: { accountId: string }) {
         }
       >
         <AppText variant="title">Balances</AppText>
+        <View style={styles.debt}>
+          <AppText>Who is owed?</AppText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Who is owed? ${selectedCreditor?.label ?? "Everyone"}`}
+            accessibilityState={{ expanded: dropdownOpen }}
+            style={[styles.input, styles.dropdownButton]}
+            onPress={() => setDropdownOpen((open) => !open)}
+          >
+            <AppText>{selectedCreditor?.label ?? "Everyone"}</AppText>
+            <AppText>{dropdownOpen ? "▴" : "▾"}</AppText>
+          </Pressable>
+          {dropdownOpen && (
+            <View style={styles.card}>
+              {creditorOptions.map((option) => (
+                <Pressable
+                  key={option.id ?? "everyone"}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: option.id === creditorFilter }}
+                  style={styles.option}
+                  onPress={() => {
+                    setCreditorFilter(option.id);
+                    setDropdownOpen(false);
+                  }}
+                >
+                  <AppText>{option.label}</AppText>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </View>
         <TextInput
           accessibilityLabel="Search friends"
           placeholder="Search friends"
@@ -136,7 +176,11 @@ function AccountBalances({ accountId }: { accountId: string }) {
         {error ? <AppText>{error}</AppText> : null}
         {notice ? <AppText accessibilityLiveRegion="polite">{notice}</AppText> : null}
         {!loading && !error && visibleGroups.length === 0 && (
-          <AppText>{query ? "No matching balances." : "No outstanding balances."}</AppText>
+          <AppText>
+            {query ? "No matching balances." : creditorFilter === undefined
+              ? "No outstanding balances."
+              : "No outstanding balances for this person."}
+          </AppText>
         )}
         {visibleGroups.map(([creditorId, rows]) => {
           const total = rows.reduce((sum, row) => sum + row.balance_cents, 0);
@@ -204,6 +248,8 @@ const styles = StyleSheet.create({
     color: COLORS.text,
   },
   debt: { gap: SPACING.sm },
+  dropdownButton: { flexDirection: "row", justifyContent: "space-between" },
+  option: { padding: SPACING.sm },
   card: {
     gap: SPACING.sm,
     borderRadius: RADIUS.md,
