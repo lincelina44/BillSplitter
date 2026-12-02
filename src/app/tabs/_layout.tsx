@@ -21,6 +21,7 @@ export default function TabLayout() {
         }}
       />
 
+      <Tabs.Screen name="balances" options={{ title: "Balances" }} />
       <Tabs.Screen
         name="profile"
         options={{
