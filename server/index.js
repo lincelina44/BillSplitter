@@ -11,8 +11,13 @@ const cors = require("cors");
 const vision = require("@google-cloud/vision");
 const pool = require("./db");
 const { parseReceiptAI } = require("./aiParser");
+const { createOcrSecurity } = require("./ocrSecurity");
 
 const app = express();
+const protectOcr = createOcrSecurity({
+  supabaseUrl: process.env.SUPABASE_URL,
+  publishableKey: process.env.SUPABASE_PUBLISHABLE_KEY,
+});
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -22,7 +27,7 @@ const upload = multer({
 const client = new vision.ImageAnnotatorClient();
 app.use(cors());
 
-app.post("/api/ocr", upload.single("receipt"), async (req, res) => {
+app.post("/api/ocr", protectOcr, upload.single("receipt"), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({
@@ -48,7 +53,7 @@ app.post("/api/ocr", upload.single("receipt"), async (req, res) => {
 
         console.log("Gemini parsed:", receipt.items.length, "items");
       } catch (error) {
-        console.error("Gemini parsing failed:", error.message);
+        console.error("Gemini parsing failed.");
       }
     }
 
@@ -59,7 +64,7 @@ app.post("/api/ocr", upload.single("receipt"), async (req, res) => {
       receipt,
     });
   } catch (error) {
-    console.error("OCR error:", error.message);
+    console.error("OCR processing failed.");
 
     res.status(500).json({
       error: "Receipt scanning failed.",

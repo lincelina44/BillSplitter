@@ -85,11 +85,12 @@ export default function ScanReceiptScreen() {
         },
       });
     } catch (error) {
-      console.error("Error processing receipt:", error);
-
+      console.error("Receipt processing failed.");
+      const message = error instanceof Error ? error.message : "";
+      const safeMessages = ["OCR server URL is not configured.", "OCR requires a trusted HTTPS server.", "Sign in to scan receipts.", "Sign in again to scan receipts.", "Too many scans. Try again in a minute."];
       Alert.alert(
         "Scanning Error",
-        "Could not process your receipt. Please try again.",
+        safeMessages.includes(message) ? message : "Could not process your receipt. Please try again.",
       );
     } finally {
       setLoading(false);
