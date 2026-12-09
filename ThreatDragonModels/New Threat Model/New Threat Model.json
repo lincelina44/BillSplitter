@@ -40,6 +40,7 @@
             },
             "visible": true,
             "shape": "actor",
+            "zIndex": 1,
             "ports": {
               "groups": {
                 "top": {
@@ -123,7 +124,6 @@
               ]
             },
             "id": "3663d6d7-9244-4024-84e1-4feffd5b594d",
-            "zIndex": 1,
             "data": {
               "type": "tm.Actor",
               "name": "Actor",
@@ -154,6 +154,7 @@
             },
             "visible": true,
             "shape": "actor",
+            "zIndex": 2,
             "ports": {
               "groups": {
                 "top": {
@@ -237,7 +238,6 @@
               ]
             },
             "id": "f4fe2a6e-4521-4bce-94b4-9abfc91f1ced",
-            "zIndex": 2,
             "data": {
               "type": "tm.Actor",
               "name": "Actor",
@@ -268,6 +268,7 @@
             },
             "visible": true,
             "shape": "actor",
+            "zIndex": 3,
             "ports": {
               "groups": {
                 "top": {
@@ -351,7 +352,6 @@
               ]
             },
             "id": "4a85a5c3-7bdf-48d5-9b0b-f5e555f73714",
-            "zIndex": 3,
             "data": {
               "type": "tm.Actor",
               "name": "Actor",
@@ -382,6 +382,7 @@
             },
             "visible": true,
             "shape": "actor",
+            "zIndex": 4,
             "ports": {
               "groups": {
                 "top": {
@@ -465,7 +466,6 @@
               ]
             },
             "id": "bd3ac0d7-96db-4a33-adfd-ca4d23dca9d7",
-            "zIndex": 4,
             "data": {
               "type": "tm.Actor",
               "name": "Actor",
@@ -496,6 +496,7 @@
             },
             "visible": true,
             "shape": "actor",
+            "zIndex": 5,
             "ports": {
               "groups": {
                 "top": {
@@ -579,7 +580,6 @@
               ]
             },
             "id": "607b4fd6-9c02-4aaf-98f5-0aad50c131ae",
-            "zIndex": 5,
             "data": {
               "type": "tm.Actor",
               "name": "Actor",
@@ -610,6 +610,7 @@
             },
             "visible": true,
             "shape": "actor",
+            "zIndex": 6,
             "ports": {
               "groups": {
                 "top": {
@@ -693,7 +694,6 @@
               ]
             },
             "id": "a7054635-e7b0-4b73-a7a9-49163103cd13",
-            "zIndex": 6,
             "data": {
               "type": "tm.Actor",
               "name": "Actor",
