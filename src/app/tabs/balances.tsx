@@ -12,7 +12,14 @@ import {
 } from "@/utils/friend-balances";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../lib/supabase";
 
@@ -23,13 +30,16 @@ function personName(id: string) {
 export default function BalancesScreen() {
   const [accountId, setAccountId] = useState<string | null>();
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setAccountId(session?.user.id ?? null);
     });
     return () => subscription.unsubscribe();
   }, []);
 
-  if (accountId) return <AccountBalances key={accountId} accountId={accountId} />;
+  if (accountId)
+    return <AccountBalances key={accountId} accountId={accountId} />;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -63,28 +73,41 @@ function AccountBalances({ accountId }: { accountId: string }) {
   const pending = useRef(false);
   const request = useRef<{ key: string; id: string } | null>(null);
 
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-    getFriendBalances()
-      .then((rows) => { if (active) setBalances(rows); })
-      .catch((reason: Error) => { if (active) setError(reason.message); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [accountId, reload]));
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      setLoading(true);
+      setError("");
+      getFriendBalances()
+        .then((rows) => {
+          if (active) setBalances(rows);
+        })
+        .catch((reason: Error) => {
+          if (active) setError(reason.message);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [accountId, reload]),
+  );
 
   async function savePayment(balance: FriendBalance) {
     if (pending.current) return;
 
     const cents = parsePaymentCents(amount);
     if (cents <= 0 || cents > balance.balance_cents) {
-      setNotice(`Enter a positive amount up to ${formatMoney(balance.balance_cents)}.`);
+      setNotice(
+        `Enter a positive amount up to ${formatMoney(balance.balance_cents)}.`,
+      );
       return;
     }
 
     const key = JSON.stringify([balance.debtor_id, balance.creditor_id, cents]);
-    if (request.current?.key !== key) request.current = { key, id: newOperationId() };
+    if (request.current?.key !== key)
+      request.current = { key, id: newOperationId() };
 
     pending.current = true;
     setSaving(true);
@@ -97,7 +120,9 @@ function AccountBalances({ accountId }: { accountId: string }) {
       setNotice("Payment recorded.");
       setReload((value) => value + 1);
     } catch (reason) {
-      setNotice(reason instanceof Error ? reason.message : "Could not record payment.");
+      setNotice(
+        reason instanceof Error ? reason.message : "Could not record payment.",
+      );
       setReload((value) => value + 1);
     } finally {
       pending.current = false;
@@ -112,17 +137,27 @@ function AccountBalances({ accountId }: { accountId: string }) {
     groups.set(balance.creditor_id, rows);
   }
 
-  const creditorIds = [...new Set([...friends.map((friend) => friend.id), ...groups.keys()])];
+  const creditorIds = [
+    ...new Set([...friends.map((friend) => friend.id), ...groups.keys()]),
+  ];
   const creditorOptions = [
     { id: undefined, label: "Everyone" },
-    ...creditorIds.map((id) => ({ id, label: id === "1" ? "Me" : personName(id) })),
+    ...creditorIds.map((id) => ({
+      id,
+      label: id === "1" ? "Me" : personName(id),
+    })),
   ];
-  const selectedCreditor = creditorOptions.find((option) => option.id === creditorFilter);
+  const selectedCreditor = creditorOptions.find(
+    (option) => option.id === creditorFilter,
+  );
   const query = search.trim().toLowerCase();
-  const visibleGroups = Array.from(groups).filter(([creditorId, rows]) =>
-    (creditorFilter === undefined || creditorId === creditorFilter) &&
-    (personName(creditorId).toLowerCase().includes(query) ||
-      rows.some((row) => personName(row.debtor_id).toLowerCase().includes(query))),
+  const visibleGroups = Array.from(groups).filter(
+    ([creditorId, rows]) =>
+      (creditorFilter === undefined || creditorId === creditorFilter) &&
+      (personName(creditorId).toLowerCase().includes(query) ||
+        rows.some((row) =>
+          personName(row.debtor_id).toLowerCase().includes(query),
+        )),
   );
 
   return (
@@ -131,7 +166,10 @@ function AccountBalances({ accountId }: { accountId: string }) {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl refreshing={loading} onRefresh={() => setReload((value) => value + 1)} />
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => setReload((value) => value + 1)}
+          />
         }
       >
         <AppText variant="title">Balances</AppText>
@@ -153,7 +191,9 @@ function AccountBalances({ accountId }: { accountId: string }) {
                 <Pressable
                   key={option.id ?? "everyone"}
                   accessibilityRole="button"
-                  accessibilityState={{ selected: option.id === creditorFilter }}
+                  accessibilityState={{
+                    selected: option.id === creditorFilter,
+                  }}
                   style={styles.option}
                   onPress={() => {
                     setCreditorFilter(option.id);
@@ -166,20 +206,17 @@ function AccountBalances({ accountId }: { accountId: string }) {
             </View>
           )}
         </View>
-        <TextInput
-          accessibilityLabel="Search friends"
-          placeholder="Search friends"
-          value={search}
-          onChangeText={setSearch}
-          style={styles.input}
-        />
         {error ? <AppText>{error}</AppText> : null}
-        {notice ? <AppText accessibilityLiveRegion="polite">{notice}</AppText> : null}
+        {notice ? (
+          <AppText accessibilityLiveRegion="polite">{notice}</AppText>
+        ) : null}
         {!loading && !error && visibleGroups.length === 0 && (
           <AppText>
-            {query ? "No matching balances." : creditorFilter === undefined
-              ? "No outstanding balances."
-              : "No outstanding balances for this person."}
+            {query
+              ? "No matching balances."
+              : creditorFilter === undefined
+                ? "No outstanding balances."
+                : "No outstanding balances for this person."}
           </AppText>
         )}
         {visibleGroups.map(([creditorId, rows]) => {
@@ -188,15 +225,23 @@ function AccountBalances({ accountId }: { accountId: string }) {
           return (
             <View key={creditorId} style={styles.card}>
               <AppText variant="heading">
-                {creditorId === "1" ? "You are" : `${personName(creditorId)} is`} owed {formatMoney(total)}
+                {creditorId === "1"
+                  ? "You are"
+                  : `${personName(creditorId)} is`}{" "}
+                owed {formatMoney(total)}
               </AppText>
               {rows.map((row) => {
                 const pairId = JSON.stringify([row.debtor_id, row.creditor_id]);
-                const debtorLabel = row.debtor_id === "1" ? "You owe" : `${personName(row.debtor_id)} owes`;
+                const debtorLabel =
+                  row.debtor_id === "1"
+                    ? "You owe"
+                    : `${personName(row.debtor_id)} owes`;
 
                 return (
                   <View key={pairId} style={styles.debt}>
-                    <AppText>{debtorLabel} {formatMoney(row.balance_cents)}</AppText>
+                    <AppText>
+                      {debtorLabel} {formatMoney(row.balance_cents)}
+                    </AppText>
                     {selectedId === pairId ? (
                       <>
                         <TextInput
