@@ -1,5 +1,9 @@
 import { groups } from "@/data/groups";
-import { useState } from "react";
+import { friends } from "@/data/friends-list";
+import { getFriendBalances, formatMoney, type FriendBalance } from "@/utils/friend-balances";
+import { supabase } from "../../../lib/supabase";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -10,6 +14,32 @@ import { COLORS, RADIUS, SPACING } from "@/constants/theme";
 export default function FriendsScreen() {
   const [selectedGroup, setSelectedGroup] = useState("1");
 
+  const [account, setAccount] = useState<string | null>();
+  const [rows, setRows] = useState<FriendBalance[]>([]);
+  const [notice, setNotice] = useState("Loading balances…");
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAccount(session?.user.id ?? null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setRows([]);
+    setNotice(account ? "Loading balances…" : "Sign in to view balances.");
+    if (account) {
+      getFriendBalances().then((balances) => {
+        if (active) {
+          setRows(balances);
+          setNotice("");
+        }
+      }).catch(() => {
+        if (active) setNotice("Could not load balances.");
+      });
+    }
+    return () => { active = false; };
+  }, [account]));
+
   const group = groups.find((group) => group.id === selectedGroup);
 
   return (
@@ -18,19 +48,26 @@ export default function FriendsScreen() {
         {/* Page heading */}
         <AppText variant="title">Friends</AppText>
 
-        {/* Friend actions */}
         <View style={styles.buttonContainer}>
-          <AppButton
-            title="+ Import Contacts"
-            onPress={() => console.log("Import contacts")}
-            variant="primary"
-          />
-
-          <AppButton
-            title="+  Add Friend"
-            onPress={() => console.log("Add friend")}
-            variant="outline"
-          />
+          {notice ? <AppText variant="caption">{notice}</AppText> : null}
+          {friends.filter((person) => person.id !== "1").map((person) => {
+            const net = rows.reduce((sum, row) => {
+              if (row.creditor_id === person.id && row.debtor_id === "1") return sum - row.balance_cents;
+              if (row.debtor_id === person.id && row.creditor_id === "1") return sum + row.balance_cents;
+              return sum;
+            }, 0);
+            return (
+              <View key={person.id} style={styles.friendCard}>
+                <AppText variant="heading">{person.name}</AppText>
+                {!notice && (
+                  <AppText>{net === 0 ? "Settled up" : net < 0
+                    ? `You owe ${person.name} ${formatMoney(net)}`
+                    : `${person.name} owes you ${formatMoney(net)}`}</AppText>
+                )}
+              </View>
+            );
+          })}
+          <AppButton title="View balances and payments" onPress={() => router.push("/tabs/balances")} />
         </View>
 
         {/* Groups heading */}
@@ -63,13 +100,7 @@ export default function FriendsScreen() {
             </Pressable>
           ))}
 
-          {/* Add group button */}
-          <Pressable
-            style={styles.plusButton}
-            onPress={() => console.log("Add group")}
-          >
-            <AppText style={styles.plus}>+</AppText>
-          </Pressable>
+
         </ScrollView>
 
         {/* Selected group friends */}
@@ -97,8 +128,17 @@ const styles = StyleSheet.create({
 
   buttonContainer: {
     gap: SPACING.sm,
-    alignItems: "flex-start",
+    alignItems: "stretch",
     marginVertical: SPACING.lg,
+  },
+
+  friendCard: {
+    padding: SPACING.md,
+    gap: SPACING.xs,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
 
   tabBar: {

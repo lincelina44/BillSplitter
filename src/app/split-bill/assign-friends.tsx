@@ -122,10 +122,12 @@ export default function AssignFriendsScreen() {
         items: JSON.stringify(
           items.map((item) => ({
             ...item,
-            price: item.price * item.quantity,
+            price: item.price,
           })),
         ),
         friends: JSON.stringify(availableFriends),
+        restaurant: receipt.restaurant ?? "",
+        receiptTotalCents: String(Math.round(receipt.total * 100)),
         tax: String(receipt?.tax ?? 0),
         tip: String(receipt?.tip ?? 0),
         payerId: payerId ?? "1",

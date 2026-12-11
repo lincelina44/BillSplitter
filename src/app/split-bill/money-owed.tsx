@@ -2,7 +2,7 @@ import { calculateShares } from "@/utils/split-balances";
 import { friends as friendList } from "@/data/friends-list";
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Share, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { supabase } from "../../../lib/supabase";
 
 type Friend = {
@@ -76,7 +76,12 @@ export default function MoneyOwedScreen() {
 
       const { error } = await supabase
         .from("saved_splits")
-        .insert({ debts: debtsToSave });
+        .insert({
+          debts: debtsToSave,
+          restaurant: typeof params.restaurant === "string" ? params.restaurant.trim() || null : null,
+          receipt_total_cents: typeof params.receiptTotalCents === "string" && /^\d+$/.test(params.receiptTotalCents)
+            ? Number(params.receiptTotalCents) : null,
+        });
 
       if (error) {
         Alert.alert("Could not save split", error.message);
@@ -97,7 +102,7 @@ export default function MoneyOwedScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>Money Owed</Text>
 
       {friends.length === 0 ? (
@@ -126,8 +131,17 @@ export default function MoneyOwedScreen() {
       <View style={styles.bottom}>
         <TouchableOpacity
           style={styles.shareButton}
-          onPress={() => {
-            // Add Share API later.
+          accessibilityRole="button"
+          disabled={!debtsToSave.length}
+          onPress={async () => {
+            const message = debtsToSave.map((debt) =>
+              `${debt.debtorId === "1" ? "I owe" : `${debt.friendName} owes`} ${debt.creditorId === "1" ? "me" : debt.creditorName} $${(debt.amountCents / 100).toFixed(2)}`
+            ).join("\n");
+            try {
+              await Share.share({ message });
+            } catch {
+              Alert.alert("Could not share split", "Try again or copy the amounts manually.");
+            }
           }}
         >
           <Text style={styles.shareText}>↗ Share</Text>
@@ -135,27 +149,27 @@ export default function MoneyOwedScreen() {
 
         <TouchableOpacity
           style={styles.returnButton}
-          onPress={() => router.replace("/")}
+          onPress={() => router.replace("/tabs")}
         >
-          <Text style={styles.returnText}>⌂ Return</Text>
+          <Text style={styles.returnText}>Return home</Text>
         </TouchableOpacity>
-      </View>
       <TouchableOpacity
         style={styles.shareButton}
         onPress={handleSaveSplit}
-        disabled={saving || saved}
+        disabled={saving || saved || !debtsToSave.length}
       >
         <Text style={styles.shareText}>
           {saved ? "Saved" : saving ? "Saving…" : "Save Split"}
         </Text>
       </TouchableOpacity>
-    </View>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     backgroundColor: "#fff",
     paddingHorizontal: 24,
     paddingTop: 70,
@@ -206,8 +220,9 @@ const styles = StyleSheet.create({
   bottom: {
     marginTop: "auto",
     marginBottom: 50,
-    alignItems: "center",
-    gap: 18,
+    paddingTop: 24,
+    alignItems: "stretch",
+    gap: 12,
   },
   shareButton: {
     borderWidth: 2,
@@ -215,6 +230,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     paddingVertical: 12,
     paddingHorizontal: 35,
+    alignItems: "center",
   },
   shareText: {
     fontSize: 18,
@@ -223,6 +239,7 @@ const styles = StyleSheet.create({
   returnButton: {
     paddingVertical: 10,
     paddingHorizontal: 25,
+    alignItems: "center",
   },
   returnText: {
     fontSize: 17,

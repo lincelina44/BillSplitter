@@ -1,7 +1,6 @@
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import { COLORS, SPACING } from "@/constants/theme";
-import { receipts } from "@/data/receipts";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -11,6 +10,8 @@ import { supabase } from "../../../lib/supabase";
 type SavedSplit = {
   id: string;
   created_at: string;
+  restaurant: string | null;
+  receipt_total_cents: number | null;
   debts: {
     friendId: string;
     friendName: string;
@@ -30,7 +31,7 @@ export default function HomeScreen() {
 
       async function loadSavedSplits() {
         setSavedSplits([]);
-        setStatus("Loading saved splits…");
+        setStatus("Loading saved receipts…");
 
         try {
           const { data: auth, error: sessionError } =
@@ -40,13 +41,13 @@ export default function HomeScreen() {
           if (sessionError) throw sessionError;
 
           if (!auth.session) {
-            setStatus("Log in to see your saved splits.");
+            setStatus("Log in to see your saved receipts.");
             return;
           }
 
           const { data, error } = await supabase
             .from("saved_splits")
-            .select("id, created_at, debts")
+            .select("id, created_at, restaurant, receipt_total_cents, debts")
             .eq("user_id", auth.session.user.id)
             .order("created_at", { ascending: false });
 
@@ -54,11 +55,11 @@ export default function HomeScreen() {
           if (error) throw error;
 
           setSavedSplits(data ?? []);
-          setStatus(data?.length ? "" : "No saved splits yet.");
+          setStatus(data?.length ? "" : "No saved receipts yet.");
         } catch (error) {
           if (active) {
-            console.error("Could not load saved splits", error);
-            setStatus("Could not load saved splits.");
+            console.error("Could not load saved receipts", error);
+            setStatus("Could not load saved receipts.");
           }
         }
       }
@@ -92,34 +93,8 @@ export default function HomeScreen() {
         {/* Divider */}
         <View style={styles.divider} />
 
-        {/* Past receipts */}
-        <AppText variant="heading">Past Receipts:</AppText>
-
         <View style={styles.receiptList}>
-          {receipts.slice(0, 5).map((receipt) => (
-            <View key={receipt.name} style={styles.receiptRow}>
-              {/* Receipt information */}
-              <View style={styles.receiptInfo}>
-                <AppText variant="body" style={styles.receiptName}>
-                  {receipt.name}
-                </AppText>
-
-                <AppText variant="body">{receipt.restaurant}</AppText>
-
-                <AppText variant="caption">${receipt.price.toFixed(2)}</AppText>
-              </View>
-            </View>
-          ))}
-
-          {receipts.length === 0 && (
-            <AppText variant="caption">
-              No receipts yet. Start by scanning or adding one!
-            </AppText>
-          )}
-        </View>
-        {/* Saved Splits heading, status, and list */}
-        <View style={styles.receiptList}>
-          <AppText variant="heading">Saved Splits</AppText>
+          <AppText variant="heading">Past Receipts</AppText>
 
           {status ? <AppText variant="caption">{status}</AppText> : null}
 
@@ -133,6 +108,10 @@ export default function HomeScreen() {
 
           {savedSplits.map((split) => (
             <View key={split.id} style={styles.receiptInfo}>
+              <AppText variant="body" style={styles.receiptName}>{split.restaurant || "Dinner split"}</AppText>
+              {split.receipt_total_cents != null && (
+                <AppText>Receipt total: ${(split.receipt_total_cents / 100).toFixed(2)}</AppText>
+              )}
               <AppText variant="caption">
                 {new Date(split.created_at).toLocaleDateString()}
               </AppText>

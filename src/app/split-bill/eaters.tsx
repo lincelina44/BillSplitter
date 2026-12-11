@@ -78,6 +78,8 @@ export default function EatersScreen() {
         pathname: "/split-bill/money-owed",
         params: {
           payerId,
+          restaurant: receipt.restaurant ?? "",
+          receiptTotalCents: String(Math.round(receipt.total * 100)),
           friends: JSON.stringify(
             friends.filter((friend) => selectedEaters.includes(friend.id)),
           ),
@@ -192,16 +194,17 @@ export default function EatersScreen() {
           <>
             <Text style={styles.instructions}>Who paid the bill?</Text>
 
-            <View style={styles.peopleContainer} accessibilityRole="radiogroup">
+            <View style={styles.peopleContainer}>
               {friends.map((friend) => (
                 <Pressable
                   key={friend.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: payerId === friend.id }}
+                  style={[styles.payerButton, payerId === friend.id && styles.selectedCircle]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: payerId === friend.id }}
                   onPress={() => setPayerId(friend.id)}
                 >
-                  <Text>
-                    {payerId === friend.id ? "●" : "○"} {friend.name}
+                  <Text style={payerId === friend.id && styles.selectedInitial}>
+                    {friend.name}
                   </Text>
                 </Pressable>
               ))}
@@ -317,6 +320,15 @@ const styles = StyleSheet.create({
     width: 75,
     alignItems: "center",
     gap: 8,
+  },
+
+  payerButton: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 18,
+    borderWidth: 1,
+    borderColor: "#087AF5",
+    borderRadius: 10,
   },
 
   circle: {
