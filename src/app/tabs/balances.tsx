@@ -1,7 +1,8 @@
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import { COLORS, RADIUS, SPACING } from "@/constants/theme";
-import { friends } from "@/data/friends-list";
+import { friends as legacyFriends } from "@/data/friends-list";
+import { loadDirectory, self, type Friend } from "@/utils/friend-directory";
 import {
   formatMoney,
   getFriendBalances,
@@ -22,10 +23,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supabase } from "../../../lib/supabase";
-
-function personName(id: string) {
-  return friends.find((friend) => friend.id === id)?.name ?? id;
-}
 
 export default function BalancesScreen() {
   const [accountId, setAccountId] = useState<string | null>();
@@ -59,6 +56,12 @@ export default function BalancesScreen() {
 }
 
 function AccountBalances({ accountId }: { accountId: string }) {
+  const [friends, setFriends] = useState<Friend[]>([self]);
+  const [historicalNames, setHistoricalNames] = useState<Record<string, string>>({});
+  const [nameWarning, setNameWarning] = useState("");
+  function personName(id: string) {
+    return friends.find(friend => friend.id === id)?.name ?? historicalNames[id] ?? legacyFriends.find(friend => friend.id === id)?.name ?? "Unknown contact";
+  }
   const [balances, setBalances] = useState<FriendBalance[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -78,9 +81,40 @@ function AccountBalances({ accountId }: { accountId: string }) {
       let active = true;
       setLoading(true);
       setError("");
-      getFriendBalances()
-        .then((rows) => {
-          if (active) setBalances(rows);
+      setNameWarning("");
+      Promise.all([
+        getFriendBalances(),
+        loadDirectory().catch(() => null),
+        (async () => {
+          const names: Record<string, string> = Object.create(null);
+          const pageSize = 500;
+          for (let offset = 0; ; offset += pageSize) {
+            const { data, error } = await supabase.from("saved_splits")
+              .select("debts").eq("user_id", accountId)
+              .order("created_at", { ascending: false }).order("id")
+              .range(offset, offset + pageSize - 1);
+            if (error) throw error;
+            for (const split of data ?? []) {
+              if (!Array.isArray(split.debts)) continue;
+              for (const debt of split.debts) {
+                if (!debt || typeof debt !== "object") continue;
+                const debtor = debt.debtorId ?? debt.friendId;
+                const creditor = debt.creditorId;
+                if (typeof debtor === "string" && typeof debt.friendName === "string" && debt.friendName.trim() && !names[debtor]) names[debtor] = debt.friendName;
+                if (typeof creditor === "string" && typeof debt.creditorName === "string" && debt.creditorName.trim() && !names[creditor]) names[creditor] = debt.creditorName;
+              }
+            }
+            if ((data?.length ?? 0) < pageSize) break;
+          }
+          return names;
+        })().catch(() => null),
+      ])
+        .then(([rows, directory, names]) => {
+          if (!active) return;
+          setBalances(rows);
+          if (directory?.userId === accountId) setFriends([self, ...directory.directory.friends]);
+          if (names) setHistoricalNames(names);
+          if (!directory || !names) setNameWarning("Some contact names could not be loaded. Pull down to retry.");
         })
         .catch((reason: Error) => {
           if (active) setError(reason.message);
@@ -142,7 +176,7 @@ function AccountBalances({ accountId }: { accountId: string }) {
   ];
   const creditorOptions = [
     { id: undefined, label: "Everyone" },
-    ...creditorIds.map((id) => ({
+    ...creditorIds.sort((a, b) => a === "1" ? -1 : b === "1" ? 1 : personName(a).localeCompare(personName(b))).map((id) => ({
       id,
       label: id === "1" ? "Me" : personName(id),
     })),
@@ -207,6 +241,7 @@ function AccountBalances({ accountId }: { accountId: string }) {
           )}
         </View>
         {error ? <AppText>{error}</AppText> : null}
+        {nameWarning ? <AppText variant="caption">{nameWarning}</AppText> : null}
         {notice ? (
           <AppText accessibilityLiveRegion="polite">{notice}</AppText>
         ) : null}
