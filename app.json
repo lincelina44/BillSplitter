@@ -34,7 +34,13 @@
         }
       ],
       "expo-image",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Allow BillSplitter to import the contacts you select for splitting bills."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
