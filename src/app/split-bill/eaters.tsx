@@ -1,7 +1,7 @@
-import { friends } from "@/data/friends-list";
+import { Friend, loadDirectory, self } from "@/utils/friend-directory";
 import { Receipt } from "@/types/receipts";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -31,6 +31,13 @@ export default function EatersScreen() {
     console.error("Could not read receipt data:", error);
   }
 
+  const [friends, setFriends] = useState<Friend[]>([self]);
+  const [loadingFriends, setLoadingFriends] = useState(true);
+  useEffect(() => {
+    let active = true;
+    loadDirectory().then(({directory}) => { if (active) setFriends([self, ...directory.friends]); }).catch(() => { if (active) Alert.alert("Could not load friends", "Return to Friends and check your connection."); }).finally(() => { if (active) setLoadingFriends(false); });
+    return () => { active = false; };
+  }, []);
   const [selectedEaters, setSelectedEaters] = useState<string[]>([]);
   const [payerId, setPayerId] = useState("1");
   const [step, setStep] = useState<"eaters" | "payer">("eaters");
@@ -71,6 +78,8 @@ export default function EatersScreen() {
       selectedEaters: JSON.stringify(selectedEaters),
       splitType,
       payerId,
+      payerData: JSON.stringify(friends.find(f => f.id === payerId)),
+      friendData: JSON.stringify(friends),
     };
 
     if (splitType === "equal") {
@@ -78,6 +87,7 @@ export default function EatersScreen() {
         pathname: "/split-bill/money-owed",
         params: {
           payerId,
+          payerData: params.payerData,
           friends: JSON.stringify(
             friends.filter((friend) => selectedEaters.includes(friend.id)),
           ),
@@ -147,7 +157,7 @@ export default function EatersScreen() {
         <View style={styles.line} />
         {step === "eaters" ? (
           <>
-            <Text style={styles.instructions}>Who ate?</Text>
+            <Text style={styles.instructions}>{loadingFriends ? "Loading friends…" : "Who ate?"}</Text>
 
             <View style={styles.peopleContainer}>
               {friends.map((friend) => {
@@ -183,6 +193,7 @@ export default function EatersScreen() {
 
             <TouchableOpacity
               style={styles.byItemButton}
+              disabled={loadingFriends}
               onPress={finishSelectingEaters}
             >
               <Text style={styles.byItemText}>Done</Text>
