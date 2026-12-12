@@ -1,7 +1,6 @@
 import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import { COLORS, SPACING } from "@/constants/theme";
-import { receipts } from "@/data/receipts";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -92,44 +91,11 @@ export default function HomeScreen() {
         {/* Divider */}
         <View style={styles.divider} />
 
-        {/* Past receipts */}
-        <AppText variant="heading">Past Receipts:</AppText>
-
-        <View style={styles.receiptList}>
-          {receipts.slice(0, 5).map((receipt) => (
-            <View key={receipt.name} style={styles.receiptRow}>
-              {/* Receipt information */}
-              <View style={styles.receiptInfo}>
-                <AppText variant="body" style={styles.receiptName}>
-                  {receipt.name}
-                </AppText>
-
-                <AppText variant="body">{receipt.restaurant}</AppText>
-
-                <AppText variant="caption">${receipt.price.toFixed(2)}</AppText>
-              </View>
-            </View>
-          ))}
-
-          {receipts.length === 0 && (
-            <AppText variant="caption">
-              No receipts yet. Start by scanning or adding one!
-            </AppText>
-          )}
-        </View>
         {/* Saved Splits heading, status, and list */}
         <View style={styles.receiptList}>
           <AppText variant="heading">Saved Splits</AppText>
 
           {status ? <AppText variant="caption">{status}</AppText> : null}
-
-          {savedSplits.length > 0 && (
-            <AppButton
-              title="View balances and record payments"
-              onPress={() => router.push("/tabs/balances")}
-              variant="outline"
-            />
-          )}
 
           {savedSplits.map((split) => (
             <View key={split.id} style={styles.receiptInfo}>

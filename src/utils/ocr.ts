@@ -45,7 +45,11 @@ function isValidOCRBlock(value: unknown): value is OCRBlock {
 export async function scanReceipt(imageUri: string): Promise<OCRResult> {
   if (!API_URL) throw new Error("OCR server URL is not configured.");
   const endpoint = new URL(API_URL);
-  if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password) {
+  if (
+    endpoint.protocol !== "https:" ||
+    endpoint.username ||
+    endpoint.password
+  ) {
     throw new Error("OCR requires a trusted HTTPS server.");
   }
   const { data: auth, error } = await supabase.auth.getSession();
@@ -65,8 +69,14 @@ export async function scanReceipt(imageUri: string): Promise<OCRResult> {
   });
 
   if (!response.ok) {
-    if (response.status === 401) throw new Error("Sign in again to scan receipts.");
-    if (response.status === 429) throw new Error("Too many scans. Try again in a minute.");
+    console.warn("OCR HTTP status:", response.status);
+
+    if (response.status === 401)
+      throw new Error("Sign in again to scan receipts.");
+
+    if (response.status === 429)
+      throw new Error("Too many scans. Try again in a minute.");
+
     throw new Error(`OCR request failed (${response.status}).`);
   }
 
