@@ -27,10 +27,12 @@ type Item = {
 };
 
 export default function AssignFriendsScreen() {
-  const { receiptData, selectedEaters, payerId } = useLocalSearchParams<{
+  const { receiptData, selectedEaters, payerId, friendData, payerData } = useLocalSearchParams<{
     receiptData: string;
     selectedEaters: string;
     payerId?: string;
+    friendData?: string;
+    payerData?: string;
   }>();
 
   // Read the receipt passed from Eaters.
@@ -58,7 +60,7 @@ export default function AssignFriendsScreen() {
   }
 
   // Only show friends selected on the previous screen.
-  const availableFriends: Friend[] = friendList.filter((friend) =>
+  const availableFriends: Friend[] = (friendData ? JSON.parse(friendData) as Friend[] : friendList).filter((friend) =>
     selectedFriendIds.includes(friend.id),
   );
 
@@ -129,6 +131,7 @@ export default function AssignFriendsScreen() {
         tax: String(receipt?.tax ?? 0),
         tip: String(receipt?.tip ?? 0),
         payerId: payerId ?? "1",
+        ...(payerData ? { payerData } : {}),
       },
     });
   }
