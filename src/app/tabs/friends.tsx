@@ -3,9 +3,10 @@ import AppText from "@/components/AppText";
 import { COLORS, RADIUS, SPACING } from "@/constants/theme";
 import { Directory, Friend, Group, emptyDirectory, initials, loadDirectory, newId, saveDirectory } from "@/utils/friend-directory";
 import * as Contacts from "expo-contacts/legacy";
+import { Contact, ContactField } from "expo-contacts";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 type Editor = { kind: "friend" | "group" | "import"; id?: string };
@@ -60,14 +61,40 @@ export default function FriendsScreen() {
     if (lock.current) return;
     lock.current = true; setBusy(true);
     try {
-      const permission = await Contacts.requestPermissionsAsync();
-      if (!permission.granted) { Alert.alert("Contacts permission needed", "Allow access in Settings or use manual entry."); return; }
-      const { data } = await Contacts.getContactsAsync();
+      let permission = await Contacts.getPermissionsAsync();
+      if (!permission.granted && permission.accessPrivileges !== "limited" && permission.canAskAgain) {
+        permission = await Contacts.requestPermissionsAsync();
+      }
+      if (!permission.granted && permission.accessPrivileges !== "limited") {
+        Alert.alert("Contacts permission needed", "Allow contact access in Settings or use manual entry.", [
+          {text:"Cancel",style:"cancel"},
+          {text:"Open Settings",onPress:()=>void Linking.openSettings()},
+        ]);
+        return;
+      }
       const existing = new Set(directory.friends.map(f => f.sourceId));
-      const candidates = data.filter(c => c.id && c.name?.trim() && !existing.has(c.id)).map(c => ({id:newId(), sourceId:c.id, name:c.name.trim(), initial:initials(c.name)}));
+      const candidates: Friend[] = [];
+      let fetched = 0;
+      const limit = 100;
+      for (let offset = 0; ; offset += limit) {
+        const page = await Contact.getAllDetails([ContactField.FULL_NAME, ContactField.GIVEN_NAME, ContactField.FAMILY_NAME, ContactField.COMPANY], {limit, offset});
+        fetched += page.length;
+        for (const c of page) {
+          const name = c.fullName?.trim() || [c.givenName, c.familyName].filter(Boolean).join(" ").trim() || c.company?.trim() || "";
+          if (!c.id || !name || existing.has(c.id)) continue;
+          existing.add(c.id);
+          candidates.push({id:newId(),sourceId:c.id,name,initial:initials(name)});
+        }
+        if (page.length < limit) break;
+      }
+      console.log("Contact import counts:", {fetched, available:candidates.length});
+      if (!candidates.length) {
+        Alert.alert("No contacts available", fetched ? "Contacts were found, but all are already imported or have no name." : "iOS returned zero contacts. Check the Apple Contacts app and Expo Go contact access.");
+        return;
+      }
       setImports(candidates.sort((a,b) => a.name.localeCompare(b.name)));
       setImportSearch(""); setChosen([]); setEditor({kind:"import"});
-    } catch { Alert.alert("Could not import contacts", "Try again or use manual entry."); }
+    } catch (error) { console.warn("Contact import failed:", error instanceof Error ? error.name : "Unknown error"); Alert.alert("Could not import contacts", "The phone contact API failed. Restart Expo Go and try again, or use manual entry."); }
     finally { lock.current = false; setBusy(false); }
   }
   async function submit() {
