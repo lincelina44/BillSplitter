@@ -5,6 +5,7 @@ import { COLORS, FONTS, RADIUS, SPACING } from "@/constants/theme";
 type Props = {
   title: string;
   onPress: () => void;
+  disabled?: boolean;
   variant?: "primary" | "outline" | "secondary";
 };
 
@@ -12,15 +13,20 @@ export default function AppButton({
   title,
   onPress,
   variant = "primary",
+  disabled = false,
 }: Props) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
       style={[
         styles.button,
         variant === "primary" && styles.primary,
         variant === "outline" && styles.outline,
         variant === "secondary" && styles.secondary,
+        disabled && styles.disabled,
       ]}
     >
       <Text
@@ -43,6 +49,10 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     alignItems: "center",
     justifyContent: "center",
+  },
+
+  disabled: {
+    opacity: 0.5,
   },
 
   primary: {
