@@ -1,8 +1,11 @@
+import AppButton from "@/components/AppButton";
+import { COLORS, RADIUS, SPACING } from "@/constants/theme";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { calculateShares } from "@/utils/split-balances";
 import { friends as friendList } from "@/data/friends-list";
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { supabase } from "../../../lib/supabase";
 
 type Friend = {
@@ -96,8 +99,24 @@ export default function MoneyOwedScreen() {
     }
   }
 
+  async function handleShare() {
+    if (!debtsToSave.length) return;
+    const payerName = payer.id === "1" ? "Me (bill payer)" : payer.name;
+    const lines = debtsToSave.map(debt =>
+      `${debt.friendName} owes ${payerName}: ${(debt.amountCents / 100).toFixed(2)}`
+    );
+    const total = debtsToSave.reduce((sum, debt) => sum + debt.amountCents, 0);
+    const message = ["BillSplitter — Split Summary", `Paid by: ${payerName}`, "", ...lines, "", `Total owed: ${(total / 100).toFixed(2)}`].join("\n");
+    try {
+      await Share.share({ message });
+    } catch {
+      Alert.alert("Could not share split", "Please try again.");
+    }
+  }
+
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Text style={styles.title}>Money Owed</Text>
 
       {friends.length === 0 ? (
@@ -123,56 +142,59 @@ export default function MoneyOwedScreen() {
         </View>
       )}
 
-      <View style={styles.bottom}>
-        <TouchableOpacity
-          style={styles.shareButton}
-          onPress={() => {
-            // Add Share API later.
-          }}
-        >
-          <Text style={styles.shareText}>↗ Share</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.returnButton}
-          onPress={() => router.replace("/")}
-        >
-          <Text style={styles.returnText}>⌂ Return</Text>
-        </TouchableOpacity>
+      <View style={styles.actions}>
+        <AppButton
+          title={saved ? "Saved ✓" : saving ? "Saving…" : "Save Split"}
+          onPress={handleSaveSplit}
+          disabled={saving || saved || debtsToSave.length === 0}
+          variant="primary"
+        />
+        <AppButton
+          title="Share Split"
+          onPress={handleShare}
+          disabled={debtsToSave.length === 0}
+          variant="outline"
+        />
+        <AppButton
+          title="Return Home"
+          onPress={() => router.replace("/tabs")}
+          disabled={saving}
+          variant="secondary"
+        />
       </View>
-      <TouchableOpacity
-        style={styles.shareButton}
-        onPress={handleSaveSplit}
-        disabled={saving || saved}
-      >
-        <Text style={styles.shareText}>
-          {saved ? "Saved" : saving ? "Saving…" : "Save Split"}
-        </Text>
-      </TouchableOpacity>
-    </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
-    paddingHorizontal: 24,
-    paddingTop: 70,
+    backgroundColor: COLORS.background,
+  },
+  content: {
+    padding: SPACING.lg,
+    paddingBottom: SPACING.xl,
   },
   title: {
-    fontSize: 36,
+    fontSize: 32,
     fontWeight: "700",
-    marginBottom: 35,
+    color: COLORS.primaryDark,
+    marginBottom: SPACING.lg,
   },
   list: {
-    gap: 25,
+    gap: SPACING.md,
   },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    gap: 8,
+    gap: SPACING.sm,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.lg,
+    flexWrap: "wrap",
   },
   person: {
     flexDirection: "row",
@@ -184,7 +206,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: "#222",
+    backgroundColor: COLORS.primary,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -194,38 +216,22 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   name: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "600",
+    color: COLORS.primaryDark,
+    flexShrink: 1,
   },
   amount: {
     fontSize: 15,
     color: "#159447",
     fontWeight: "600",
-    flexShrink: 0,
+    flexShrink: 1,
   },
-  bottom: {
-    marginTop: "auto",
-    marginBottom: 50,
-    alignItems: "center",
-    gap: 18,
-  },
-  shareButton: {
-    borderWidth: 2,
-    borderColor: "#111",
-    borderRadius: 9,
-    paddingVertical: 12,
-    paddingHorizontal: 35,
-  },
-  shareText: {
-    fontSize: 18,
-    fontWeight: "600",
-  },
-  returnButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 25,
-  },
-  returnText: {
-    fontSize: 17,
-    fontWeight: "600",
+  actions: {
+    marginTop: SPACING.lg,
+    gap: SPACING.sm,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: SPACING.lg,
   },
 });
