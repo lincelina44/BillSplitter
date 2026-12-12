@@ -2,7 +2,7 @@ import AppButton from "@/components/AppButton";
 import AppText from "@/components/AppText";
 import { COLORS, RADIUS, SPACING } from "@/constants/theme";
 import { Directory, Friend, Group, emptyDirectory, initials, loadDirectory, newId, saveDirectory } from "@/utils/friend-directory";
-import * as Contacts from "expo-contacts";
+import * as Contacts from "expo-contacts/legacy";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
