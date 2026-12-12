@@ -21,7 +21,7 @@ type Item = {
 export default function MoneyOwedScreen() {
   const params = useLocalSearchParams();
   const payer =
-    friendList.find((friend) => friend.id === params.payerId) ?? friendList[0];
+    typeof params.payerData === "string" ? JSON.parse(params.payerData) as Friend : (friendList.find((friend) => friend.id === params.payerId) ?? friendList[0]);
   const payerLabel = payer.id === "1" ? "you" : payer.name;
   const saveInProgress = useRef(false);
   const [saving, setSaving] = useState(false);
