@@ -121,11 +121,7 @@ export default function EatersScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Eaters</Text>
-
         {/* Receipt information */}
-        <View style={styles.line} />
-
         <Text style={styles.restaurant}>{receipt.restaurant}</Text>
 
         {receipt.items.map((item) => (
@@ -193,23 +189,46 @@ export default function EatersScreen() {
             <Text style={styles.instructions}>Who paid the bill?</Text>
 
             <View style={styles.peopleContainer} accessibilityRole="radiogroup">
-              {friends.map((friend) => (
-                <Pressable
-                  key={friend.id}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: payerId === friend.id }}
-                  onPress={() => setPayerId(friend.id)}
-                >
-                  <Text>
-                    {payerId === friend.id ? "●" : "○"} {friend.name}
-                  </Text>
-                </Pressable>
-              ))}
+              {friends.map((friend) => {
+                const isSelected = payerId === friend.id;
+
+                return (
+                  <Pressable
+                    key={friend.id}
+                    style={styles.person}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: isSelected }}
+                    onPress={() => setPayerId(friend.id)}
+                  >
+                    <View
+                      style={[
+                        styles.circle,
+                        isSelected && styles.selectedCircle,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.initial,
+                          isSelected && styles.selectedInitial,
+                        ]}
+                      >
+                        {friend.initial}
+                      </Text>
+                    </View>
+
+                    <Text>{friend.name}</Text>
+                  </Pressable>
+                );
+              })}
+              <Pressable
+                onPress={() => setStep("eaters")}
+                style={styles.editButton}
+              >
+                <Text style={styles.editButtonText}>Edit eaters</Text>
+              </Pressable>
             </View>
 
             <View style={styles.line} />
-
-            <Text style={styles.splitTitle}>Split</Text>
 
             <View style={styles.splitButtons}>
               <TouchableOpacity
@@ -226,14 +245,6 @@ export default function EatersScreen() {
                 <Text style={styles.byItemText}>By Item</Text>
               </TouchableOpacity>
             </View>
-
-            <Text style={styles.selectedText}>
-              {selectedEaters.length} eater(s) selected
-            </Text>
-
-            <Pressable onPress={() => setStep("eaters")}>
-              <Text>Edit who ate</Text>
-            </Pressable>
           </>
         )}
       </ScrollView>
@@ -251,11 +262,6 @@ const styles = StyleSheet.create({
     padding: 25,
   },
 
-  title: {
-    fontSize: 32,
-    fontWeight: "bold",
-  },
-
   line: {
     height: 1,
     backgroundColor: "#ddd",
@@ -263,7 +269,7 @@ const styles = StyleSheet.create({
   },
 
   restaurant: {
-    fontSize: 20,
+    fontSize: 26,
     fontWeight: "bold",
     marginBottom: 15,
   },
@@ -357,6 +363,7 @@ const styles = StyleSheet.create({
   byItemButton: {
     flex: 1,
     borderRadius: 10,
+    margin: 15,
     padding: 15,
     backgroundColor: "#087AF5",
     alignItems: "center",
@@ -371,6 +378,7 @@ const styles = StyleSheet.create({
   equalButton: {
     flex: 1,
     borderWidth: 1,
+    margin: 15,
     borderRadius: 10,
     padding: 15,
     alignItems: "center",
@@ -386,5 +394,18 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 25,
     color: "#666",
+  },
+  editButton: {
+    alignSelf: "center",
+    borderColor: "#777",
+    borderWidth: 1,
+    borderRadius: 5,
+    padding: 5,
+  },
+
+  editButtonText: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#777",
   },
 });

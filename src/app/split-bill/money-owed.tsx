@@ -1,5 +1,6 @@
-import { calculateShares } from "@/utils/split-balances";
+import { COLORS, FONTS, RADIUS, SPACING } from "@/constants/theme";
 import { friends as friendList } from "@/data/friends-list";
+import { calculateShares } from "@/utils/split-balances";
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -37,7 +38,12 @@ export default function MoneyOwedScreen() {
 
   const shares = calculateShares(friends, items, tax + tip);
   const debtsToSave = shares
-    .filter((share) => share.id !== payer.id && Number.isFinite(share.cents) && share.cents > 0)
+    .filter(
+      (share) =>
+        share.id !== payer.id &&
+        Number.isFinite(share.cents) &&
+        share.cents > 0,
+    )
     .map((share) => ({
       friendId: share.id,
       friendName: share.name,
@@ -110,9 +116,13 @@ export default function MoneyOwedScreen() {
             <View key={debt.debtorId} style={styles.row}>
               <View style={styles.person}>
                 <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{debt.friendName.charAt(0)}</Text>
+                  <Text style={styles.avatarText}>
+                    {debt.friendName.charAt(0)}
+                  </Text>
                 </View>
-                <Text style={styles.name}>{debt.debtorId === "1" ? "You" : debt.friendName}</Text>
+                <Text style={styles.name}>
+                  {debt.debtorId === "1" ? "You" : debt.friendName}
+                </Text>
               </View>
               <Text style={styles.amount}>
                 {debt.debtorId === "1" ? "owe" : "owes"} {payerLabel} $
@@ -124,6 +134,15 @@ export default function MoneyOwedScreen() {
       )}
 
       <View style={styles.bottom}>
+        <TouchableOpacity
+          style={styles.saveButton}
+          onPress={handleSaveSplit}
+          disabled={saving || saved}
+        >
+          <Text style={styles.saveText}>
+            {saved ? "Saved" : saving ? "Saving…" : "Save Split"}
+          </Text>
+        </TouchableOpacity>
         <TouchableOpacity
           style={styles.shareButton}
           onPress={() => {
@@ -140,15 +159,6 @@ export default function MoneyOwedScreen() {
           <Text style={styles.returnText}>⌂ Return</Text>
         </TouchableOpacity>
       </View>
-      <TouchableOpacity
-        style={styles.shareButton}
-        onPress={handleSaveSplit}
-        disabled={saving || saved}
-      >
-        <Text style={styles.shareText}>
-          {saved ? "Saved" : saving ? "Saving…" : "Save Split"}
-        </Text>
-      </TouchableOpacity>
     </View>
   );
 }
@@ -204,28 +214,49 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   bottom: {
-    marginTop: "auto",
-    marginBottom: 50,
+    marginTop: SPACING.xl,
+    marginBottom: SPACING.xl,
+    gap: SPACING.md,
+  },
+
+  saveButton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACING.md,
     alignItems: "center",
-    gap: 18,
   },
-  shareButton: {
-    borderWidth: 2,
-    borderColor: "#111",
-    borderRadius: 9,
-    paddingVertical: 12,
-    paddingHorizontal: 35,
-  },
-  shareText: {
-    fontSize: 18,
+
+  saveText: {
+    color: COLORS.white,
+    fontSize: FONTS.body,
     fontWeight: "600",
   },
-  returnButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 25,
+
+  shareButton: {
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACING.md,
+    alignItems: "center",
   },
+
+  shareText: {
+    color: COLORS.primary,
+    fontSize: FONTS.body,
+    fontWeight: "600",
+  },
+
+  returnButton: {
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    paddingVertical: SPACING.md,
+    alignItems: "center",
+  },
+
   returnText: {
-    fontSize: 17,
+    color: COLORS.primary,
+    fontSize: FONTS.body,
     fontWeight: "600",
   },
 });
